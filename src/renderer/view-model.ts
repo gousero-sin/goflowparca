@@ -5,6 +5,6 @@ export function queueControls(state: AppState, chosenQueueId: number | null): { 
   return {
     canChoose,
     canStart: canChoose && chosenQueueId !== null && state.queues.some(queue => queue.id === chosenQueueId && queue.available),
-    canAutoaccept: ['queueing', 'ready-check'].includes(state.client) && state.selectedQueueId !== null,
+    canAutoaccept: !state.busy && ['queueing', 'ready-check'].includes(state.client) && state.selectedQueueId !== null,
   };
 }

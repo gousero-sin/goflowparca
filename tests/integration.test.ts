@@ -51,9 +51,10 @@ describe('integrated workflow', () => {
   });
 
   it('captures only on explicit analysis and always removes the image', async () => {
-    const { workflow, calls } = fixture();
+    const { workflow, calls, setQueue } = fixture();
     await workflow.sendMessage('Oi');
     expect(calls).toEqual(['chat']);
+    setQueue({ client: 'connected', queues: [], selectedQueueId: null, autoaccept: false, error: null });
     await workflow.analyzeScreen('Como foi?', 'league');
     expect(calls).toEqual(['chat', 'capture:league', 'image:C:/temp/screen.png', 'cleanup']);
     await workflow.analyzeScreen('Veja', 'gone');
@@ -66,6 +67,34 @@ describe('integrated workflow', () => {
     setQueue({ client: 'in-game', queues: [], selectedQueueId: 420, autoaccept: false, error: null });
     await expect(workflow.analyzeScreen('Veja a tela', 'league')).rejects.toThrow('durante a partida');
     expect(calls).toEqual([]);
+  });
+
+  it('rejects analysis while offline after a match', async () => {
+    const { workflow, calls, setQueue } = fixture();
+    setQueue({ client: 'in-game', queues: [], selectedQueueId: 420, autoaccept: false, error: null });
+    setQueue({ client: 'offline', queues: [], selectedQueueId: 420, autoaccept: false, error: null });
+    await expect(workflow.analyzeScreen('Veja', 'league')).rejects.toThrow('cliente conectado');
+    expect(calls).toEqual([]);
+  });
+
+  it('cleans a capture if the match starts before the image is sent', async () => {
+    let release!: (value: { path: string; cleanup(): Promise<void> }) => void;
+    const pending = new Promise<{ path: string; cleanup(): Promise<void> }>(resolve => { release = resolve; });
+    const calls: string[] = [];
+    let listener: (snapshot: QueueSnapshot) => void = () => undefined;
+    const queue = {
+      snapshot: () => ({ client: 'connected', queues: [], selectedQueueId: null, autoaccept: false, error: null } as QueueSnapshot),
+      onChange: (callback: typeof listener) => { listener = callback; return () => undefined; },
+      startQueue: async () => undefined,
+      setAutoaccept: () => undefined,
+    };
+    const workflow = new AppWorkflow(queue, async () => ({ ask: async () => { calls.push('sent'); return 'reply'; } }), () => pending, () => undefined);
+    const analysis = workflow.analyzeScreen('Veja', 'league');
+    listener({ client: 'in-game', queues: [], selectedQueueId: 420, autoaccept: false, error: null });
+    release({ path: 'screen.png', cleanup: async () => { calls.push('cleanup'); } });
+    await analysis;
+    expect(calls).toEqual(['cleanup']);
+    expect(workflow.getState().messages.at(-1)?.role).toBe('error');
   });
 
   it('surfaces a required-position error and never substitutes a queue', async () => {

@@ -22,7 +22,7 @@ function queueOptions(raw: unknown): QueueOption[] {
   return raw
     .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
     .filter(item => Number.isSafeInteger(item.id) && Number(item.id) > 0 && typeof item.name === 'string')
-    .map(item => ({ id: Number(item.id), name: String(item.name), available: item.enabled !== false && item.isAvailable !== false }));
+    .map(item => ({ id: Number(item.id), name: String(item.name), available: item.queueAvailability === 'Available' && item.enabled !== false && item.isAvailable !== false }));
 }
 
 export class QueueController {
@@ -30,6 +30,8 @@ export class QueueController {
   private current: QueueSnapshot = { client: 'offline', queues: [], selectedQueueId: null, autoaccept: false, error: null };
   private readonly listeners = new Set<(snapshot: QueueSnapshot) => void>();
   private pendingRefresh: Promise<QueueSnapshot> | null = null;
+  private pendingStart: Promise<void> | null = null;
+  private pendingQueueId: number | null = null;
   private acceptedThisReadyCheck = false;
   private stopped = false;
 
@@ -62,7 +64,19 @@ export class QueueController {
     this.listeners.clear();
   }
 
-  async startQueue(queueId: number): Promise<void> {
+  startQueue(queueId: number): Promise<void> {
+    if (this.pendingStart) {
+      if (this.pendingQueueId === queueId) return this.pendingStart;
+      return Promise.reject(new Error('Aguarde o início da fila atual.'));
+    }
+    this.pendingQueueId = queueId;
+    const pending = this.doStartQueue(queueId).finally(() => { this.pendingStart = null; this.pendingQueueId = null; });
+    this.pendingStart = pending;
+    return pending;
+  }
+
+  private async doStartQueue(queueId: number): Promise<void> {
+    if (this.pendingRefresh) await this.pendingRefresh;
     if (this.stopped) throw new Error('Controlador de fila encerrado.');
     if (this.current.client === 'queueing' && this.current.selectedQueueId === queueId) return;
     if (this.current.client !== 'connected') {
@@ -92,7 +106,10 @@ export class QueueController {
 
   refresh(): Promise<QueueSnapshot> {
     if (this.pendingRefresh) return this.pendingRefresh;
-    const pending = this.doRefresh().finally(() => { this.pendingRefresh = null; });
+    const pending = (async () => {
+      if (this.pendingStart) await this.pendingStart.catch(() => undefined);
+      return this.doRefresh();
+    })().finally(() => { this.pendingRefresh = null; });
     this.pendingRefresh = pending;
     return pending;
   }

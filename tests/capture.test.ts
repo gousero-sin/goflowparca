@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { access } from 'node:fs/promises';
-import { captureSelectedWindow } from '../src/main/capture';
+import { desktopCapturer } from 'electron';
+import { captureSelectedWindow, listLeagueWindows } from '../src/main/capture';
+
+vi.mock('electron', () => ({ desktopCapturer: { getSources: vi.fn() } }));
 
 describe('captureSelectedWindow', () => {
   it('rejects when the selected window disappears', async () => {
@@ -14,5 +17,14 @@ describe('captureSelectedWindow', () => {
     await expect(access(shot.path)).resolves.toBeUndefined();
     await shot.cleanup();
     await expect(access(shot.path)).rejects.toThrow();
+  });
+
+  it('enumerates names without requesting window thumbnails', async () => {
+    vi.mocked(desktopCapturer.getSources).mockResolvedValueOnce([
+      { id: 'client', name: 'League of Legends' },
+      { id: 'game', name: 'League of Legends (TM) Client' },
+    ] as Awaited<ReturnType<typeof desktopCapturer.getSources>>);
+    await expect(listLeagueWindows()).resolves.toEqual([{ id: 'client', name: 'League of Legends' }]);
+    expect(desktopCapturer.getSources).toHaveBeenCalledWith({ types: ['window'], thumbnailSize: { width: 0, height: 0 } });
   });
 });

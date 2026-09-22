@@ -6,14 +6,15 @@ import path from 'node:path';
 type Source = { id: string; name: string; thumbnail: { isEmpty(): boolean; toPNG(): Buffer } };
 type GetSources = () => Promise<Source[]>;
 
-const sources: GetSources = () => desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 1920, height: 1080 } });
-const leagueWindow = (name: string) => /League of Legends|Riot Client/i.test(name);
+const captureSources: GetSources = () => desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 1920, height: 1080 } });
+const listSources: GetSources = () => desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } });
+const leagueWindow = (name: string) => /^League of Legends(?: Client)?$/i.test(name.trim());
 
-export async function listLeagueWindows(getSources: GetSources = sources): Promise<Array<{ id: string; name: string }>> {
+export async function listLeagueWindows(getSources: GetSources = listSources): Promise<Array<{ id: string; name: string }>> {
   return (await getSources()).filter(source => leagueWindow(source.name)).map(({ id, name }) => ({ id, name }));
 }
 
-export async function captureSelectedWindow(id: string, getSources: GetSources = sources): Promise<{ path: string; cleanup(): Promise<void> }> {
+export async function captureSelectedWindow(id: string, getSources: GetSources = captureSources): Promise<{ path: string; cleanup(): Promise<void> }> {
   const source = (await getSources()).find(item => item.id === id && leagueWindow(item.name));
   if (!source) throw new Error('Janela não encontrada. Abra o cliente e selecione a janela novamente.');
   if (source.thumbnail.isEmpty()) throw new Error('A janela selecionada não pôde ser capturada.');

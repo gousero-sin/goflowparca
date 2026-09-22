@@ -18,7 +18,7 @@ Abra o cliente do League. O app tenta encontrar a instalação em `C:\Riot Games
 
 Selecione o modo de jogo e clique em **Iniciar fila**. Essa ação inicia uma busca somente uma vez. Ao fim de uma partida, o app não entra em outra fila. Depois que a busca começar, você pode ligar **Autoaccept**. Ele inicia desligado em toda abertura e desliga ao sair da fila, entrar na partida, perder a conexão ou fechar o app. Algumas filas exigem posições ou outros ajustes no cliente antes da busca; nesse caso o erro do cliente aparece e o app não troca de fila sozinho.
 
-Para conversar, digite no campo de texto e clique em **Enviar**. Para analisar a tela, escolha a janela do League e clique em **Analisar tela**. A imagem é capturada apenas nessa ação, guardada em arquivo temporário durante a resposta e removida em seguida, inclusive quando a resposta falha. O app não acompanha a partida em tempo real.
+Para conversar, digite no campo de texto e clique em **Enviar**. Para analisar a tela, deixe o cliente conectado, escolha a janela do League e clique em **Analisar tela**. A imagem é capturada apenas nessa ação, guardada em arquivo temporário durante a resposta e removida em seguida, inclusive quando a resposta falha. O app bloqueia análise quando o cliente está desconectado ou em partida e não acompanha o jogo em tempo real.
 
 Fechar a janela a esconde na bandeja do Windows. Use **Sair** no menu da bandeja para encerrar o app e o processo local do Codex.
 

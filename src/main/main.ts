@@ -86,7 +86,8 @@ function makeWindow(): void {
 }
 
 function makeTray(): void {
-  const icon = nativeImage.createFromDataURL('data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" rx="4" fill="#28cbb6"/><path d="M4 4h4a4 4 0 010 8H4z" fill="#10212b"/></svg>'));
+  const icon = nativeImage.createFromPath(path.join(__dirname, 'tray.png'));
+  if (icon.isEmpty()) throw new Error('O ícone da bandeja não carregou.');
   tray = new Tray(icon);
   tray.setToolTip('LeagueParça');
   tray.setContextMenu(Menu.buildFromTemplate([

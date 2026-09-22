@@ -31,8 +31,11 @@ export class AppWorkflow {
 
   async startQueue(queueId: number): Promise<void> {
     if (!Number.isSafeInteger(queueId) || queueId <= 0) throw new Error('Selecione uma fila válida.');
+    if (this.state.busy) throw new Error('Aguarde a ação atual.');
+    this.setState({ ...this.state, busy: true, error: null });
     try { await this.queue.startQueue(queueId); }
     catch (error) { this.setError(this.message(error)); throw error; }
+    finally { this.setState({ ...this.state, busy: false }); }
   }
 
   setAutoaccept(enabled: boolean): void {
@@ -43,7 +46,7 @@ export class AppWorkflow {
   sendMessage(text: unknown): Promise<void> { return this.ask(text); }
 
   async analyzeScreen(text: unknown, sourceId: unknown): Promise<void> {
-    if (this.state.client === 'in-game') throw new Error('A análise de tela fica indisponível durante a partida.');
+    this.assertCaptureAllowed();
     if (typeof sourceId !== 'string' || !sourceId) throw new Error('Selecione uma janela válida.');
     await this.ask(text, sourceId);
   }
@@ -58,7 +61,12 @@ export class AppWorkflow {
       if (sourceId === undefined) response = await (await this.assistant()).ask(text);
       else {
         const shot = await this.capture(sourceId);
-        try { response = await (await this.assistant()).ask(text, shot.path); }
+        try {
+          this.assertCaptureAllowed();
+          const assistant = await this.assistant();
+          this.assertCaptureAllowed();
+          response = await assistant.ask(text, shot.path);
+        }
         finally { await shot.cleanup(); }
       }
       this.append({ role: 'assistant', text: response });
@@ -70,6 +78,10 @@ export class AppWorkflow {
   }
 
   private append(message: ChatMessage): void { this.setState({ ...this.state, messages: [...this.state.messages, message] }); }
+  private assertCaptureAllowed(): void {
+    if (this.state.client === 'in-game') throw new Error('A análise de tela fica indisponível durante a partida.');
+    if (!['connected', 'queueing', 'ready-check'].includes(this.state.client)) throw new Error('A análise de tela exige o cliente conectado.');
+  }
   private message(error: unknown): string { return error instanceof Error ? error.message : String(error); }
   private setState(state: AppState): void { this.state = state; this.publish(this.getState()); }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Assistant } from '../src/main/codex/assistant';
 import { CodexRpc } from '../src/main/codex/rpc';
 
-function fakeServer(fail = false) {
+function fakeServer(fail = false, accountType = 'chatgpt', transientModelErrors = 0) {
   const messages: Array<{ method: string; params?: Record<string, unknown> }> = [];
   let rpc!: CodexRpc;
   rpc = new CodexRpc(line => {
@@ -10,6 +10,12 @@ function fakeServer(fail = false) {
     messages.push(request);
     if (request.id === undefined) return;
     let result: unknown = {};
+    if (request.method === 'account/read') result = { account: { type: accountType } };
+    if (request.method === 'model/list' && transientModelErrors > 0) {
+      transientModelErrors--;
+      queueMicrotask(() => rpc.feed(Buffer.from(`${JSON.stringify({ id: request.id, error: { code: -1, message: 'temporariamente indisponível' } })}\n`)));
+      return;
+    }
     if (request.method === 'model/list') result = { data: [{ model: 'gpt-6-luna', inputModalities: ['text', 'image'] }] };
     if (request.method === 'thread/start') result = { thread: { id: 'thread-1' } };
     if (request.method === 'turn/start') result = { turn: { id: 'turn-1' } };
@@ -30,6 +36,8 @@ describe('Assistant', () => {
     const assistant = new Assistant(server.rpc, 'C:/LeagueParca');
     await expect(assistant.ask('Como fui?', 'C:/temp/match.png')).resolves.toBe('Vamos revisar sua partida.');
     expect(server.messages.find(m => m.method === 'thread/start')?.params?.model).toBe('gpt-6-luna');
+    expect(server.messages.find(m => m.method === 'thread/start')?.params?.ephemeral).toBe(true);
+    expect(server.messages.some(m => m.method === 'account/read')).toBe(true);
     expect(server.messages.find(m => m.method === 'turn/start')?.params?.input).toEqual([
       { type: 'text', text: 'Como fui?' },
       { type: 'localImage', path: 'C:/temp/match.png' },
@@ -41,5 +49,19 @@ describe('Assistant', () => {
     const server = fakeServer(true);
     const assistant = new Assistant(server.rpc, 'C:/LeagueParca');
     await expect(assistant.ask('Oi')).rejects.toThrow('limite atingido');
+  });
+
+  it('refuses API-key authentication before creating a thread', async () => {
+    const server = fakeServer(false, 'apiKey');
+    await expect(new Assistant(server.rpc, 'C:/LeagueParca').ask('Oi')).rejects.toThrow('codex login');
+    expect(server.messages.some(m => m.method === 'thread/start')).toBe(false);
+  });
+
+  it('retries setup errors without initializing the same connection twice', async () => {
+    const server = fakeServer(false, 'chatgpt', 1);
+    const assistant = new Assistant(server.rpc, 'C:/LeagueParca');
+    await expect(assistant.ask('Oi')).rejects.toThrow('temporariamente indisponível');
+    await expect(assistant.ask('Oi novamente')).resolves.toBe('Vamos revisar sua partida.');
+    expect(server.messages.filter(m => m.method === 'initialize')).toHaveLength(1);
   });
 });

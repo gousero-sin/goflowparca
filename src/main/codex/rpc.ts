@@ -1,9 +1,11 @@
 type Pending = { resolve(value: unknown): void; reject(error: Error): void };
 type Listener = (method: string, params: unknown) => void;
+import { StringDecoder } from 'node:string_decoder';
 
 export class CodexRpc {
   private nextId = 1;
   private buffer = '';
+  private decoder = new StringDecoder('utf8');
   private pending = new Map<number, Pending>();
   private listeners = new Set<Listener>();
 
@@ -23,7 +25,7 @@ export class CodexRpc {
   }
 
   feed(chunk: Buffer): void {
-    this.buffer += chunk.toString('utf8');
+    this.buffer += this.decoder.write(chunk);
     let newline = this.buffer.indexOf('\n');
     while (newline !== -1) {
       const line = this.buffer.slice(0, newline).trim();

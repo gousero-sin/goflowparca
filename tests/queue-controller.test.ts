@@ -17,8 +17,9 @@ function fakeClient() {
       if (disconnected) throw new Error('offline');
       if (path === '/lol-gameflow/v1/gameflow-phase') return phase as T;
       if (path === '/lol-game-queues/v1/queues') return [
-        { id: 420, name: 'Ranqueada Solo/Duo', enabled: true },
-        { id: 430, name: 'Normal', enabled: true },
+        { id: 420, name: 'Ranqueada Solo/Duo', queueAvailability: 'Available' },
+        { id: 430, name: 'Normal', queueAvailability: 'Available' },
+        { id: 450, name: 'ARAM', queueAvailability: 'PlatformDisabled' },
       ] as T;
       if (path === '/lol-lobby/v2/lobby' && method === 'GET') return { gameConfig: { queueId: lobbyId } } as T;
       if (path === '/lol-lobby/v2/lobby' && method === 'POST') {
@@ -134,7 +135,30 @@ describe('QueueController', () => {
     const controller = new QueueController(fake.client);
     await controller.refresh();
     await expect(controller.startQueue(999)).rejects.toThrow();
+    expect(controller.snapshot().queues.find(q => q.id === 450)?.available).toBe(false);
+    await expect(controller.startQueue(450)).rejects.toThrow();
     expect(fake.calls.filter(c => c.method === 'POST')).toHaveLength(0);
+  });
+
+  it('serializes concurrent queue starts and refreshes', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const fake = fakeClient();
+    const original = fake.client.request;
+    fake.client.request = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+      if (method === 'POST' && path === '/lol-lobby/v2/lobby') await gate;
+      return original<T>(method, path, body);
+    };
+    const controller = new QueueController(fake.client);
+    await controller.refresh();
+    const first = controller.startQueue(420);
+    const second = controller.startQueue(420);
+    const during = controller.refresh();
+    release();
+    await Promise.all([first, second, during]);
+    expect(fake.calls.filter(c => c.method === 'POST' && c.path === '/lol-lobby/v2/lobby')).toHaveLength(1);
+    expect(fake.calls.filter(c => c.path.endsWith('/matchmaking/search'))).toHaveLength(1);
+    expect(controller.snapshot().client).toBe('queueing');
   });
 
   it('keeps a lobby error visible until the client phase changes', async () => {

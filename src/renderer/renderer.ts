@@ -45,8 +45,8 @@ function render(state: AppState): void {
   autoaccept.disabled = !controls.canAutoaccept;
   input.disabled = state.busy;
   sendButton.disabled = state.busy;
-  analyzeButton.disabled = state.busy || state.client === 'in-game';
-  windowSelect.disabled = state.busy || state.client === 'in-game';
+  analyzeButton.disabled = state.busy || !['connected', 'queueing', 'ready-check'].includes(state.client);
+  windowSelect.disabled = analyzeButton.disabled;
   messages.replaceChildren();
   if (!state.messages.length) {
     const empty = document.createElement('p');

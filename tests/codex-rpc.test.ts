@@ -20,4 +20,14 @@ describe('CodexRpc', () => {
     rpc.feed(Buffer.from('{"id":1,"error":{"code":-1,"message":"model unavailable"}}\n'));
     await expect(reply).rejects.toThrow('model unavailable');
   });
+
+  it('preserves UTF-8 characters split across stdout chunks', async () => {
+    const rpc = new CodexRpc(() => undefined);
+    const reply = rpc.request('model/list', {});
+    const bytes = Buffer.from('{"id":1,"result":{"text":"Olá"}}\n');
+    const cut = bytes.indexOf(Buffer.from('á')[0]) + 1;
+    rpc.feed(bytes.subarray(0, cut));
+    rpc.feed(bytes.subarray(cut));
+    await expect(reply).resolves.toEqual({ text: 'Olá' });
+  });
 });

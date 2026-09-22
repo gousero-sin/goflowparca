@@ -8,4 +8,5 @@ await Promise.all([
   build({ entryPoints: ['src/renderer/renderer.ts'], outfile: 'dist/renderer.js', bundle: true, platform: 'browser', format: 'iife', target: 'es2022' }),
   copyFile('src/renderer/index.html', 'dist/index.html'),
   copyFile('src/renderer/style.css', 'dist/style.css'),
+  copyFile('assets/tray.png', 'dist/tray.png'),
 ]);
