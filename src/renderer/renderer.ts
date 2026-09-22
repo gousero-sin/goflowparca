@@ -1,4 +1,5 @@
 import type { AppState, CaptureWindow, LeagueParcaApi } from '../shared/contracts';
+import { queueControls } from './view-model';
 
 declare global { interface Window { leagueParca: LeagueParcaApi } }
 
@@ -13,7 +14,10 @@ const autoaccept = $<HTMLInputElement>('autoaccept');
 const windowSelect = $<HTMLSelectElement>('window-select');
 const messages = $<HTMLDivElement>('messages');
 const input = $<HTMLInputElement>('chat-input');
+const sendButton = $<HTMLButtonElement>('send-button');
+const analyzeButton = $<HTMLButtonElement>('analyze-screen');
 const errorBanner = $<HTMLParagraphElement>('app-error');
+let currentState: AppState | null = null;
 
 const names: Record<AppState['client'], string> = {
   offline: 'Desconectado', connected: 'Conectado', queueing: 'Buscando partida',
@@ -21,6 +25,7 @@ const names: Record<AppState['client'], string> = {
 };
 
 function render(state: AppState): void {
+  currentState = state;
   status.textContent = names[state.client];
   status.dataset.state = state.client;
   dot.dataset.state = state.client;
@@ -33,10 +38,15 @@ function render(state: AppState): void {
     queueSelect.add(option);
   }
   queueSelect.value = state.queues.some(q => String(q.id) === previous) ? previous : '';
-  queueSelect.disabled = state.client !== 'connected' || state.busy;
-  startButton.disabled = queueSelect.disabled || !queueSelect.value;
+  const controls = queueControls(state, queueSelect.value ? Number(queueSelect.value) : null);
+  queueSelect.disabled = !controls.canChoose;
+  startButton.disabled = !controls.canStart;
   autoaccept.checked = state.autoaccept;
-  autoaccept.disabled = !['queueing', 'ready-check'].includes(state.client) || state.selectedQueueId === null;
+  autoaccept.disabled = !controls.canAutoaccept;
+  input.disabled = state.busy;
+  sendButton.disabled = state.busy;
+  analyzeButton.disabled = state.busy || state.client === 'in-game';
+  windowSelect.disabled = state.busy || state.client === 'in-game';
   messages.replaceChildren();
   if (!state.messages.length) {
     const empty = document.createElement('p');
@@ -72,7 +82,9 @@ api.onState(render);
 api.getState().then(render).catch(error => { errorBanner.hidden = false; errorBanner.textContent = String(error); });
 refreshWindows().catch(() => undefined);
 $<HTMLButtonElement>('choose-directory').addEventListener('click', () => run(() => api.chooseLeagueDirectory()));
-queueSelect.addEventListener('change', () => { startButton.disabled = !queueSelect.value; });
+queueSelect.addEventListener('change', () => {
+  if (currentState) startButton.disabled = !queueControls(currentState, queueSelect.value ? Number(queueSelect.value) : null).canStart;
+});
 startButton.addEventListener('click', () => run(() => api.startQueue(Number(queueSelect.value))));
 autoaccept.addEventListener('change', () => run(() => api.setAutoaccept(autoaccept.checked)));
 windowSelect.addEventListener('focus', () => refreshWindows().catch(() => undefined));
@@ -83,7 +95,7 @@ $<HTMLFormElement>('chat-form').addEventListener('submit', event => {
   input.value = '';
   void run(() => api.sendMessage(value));
 });
-$<HTMLButtonElement>('analyze-screen').addEventListener('click', () => {
+analyzeButton.addEventListener('click', () => {
   const sourceId = windowSelect.value;
   if (!sourceId) { errorBanner.hidden = false; errorBanner.textContent = 'Selecione uma janela para analisar.'; return; }
   const value = input.value.trim() || 'Analise esta tela do cliente ou do pós-jogo.';

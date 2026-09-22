@@ -117,8 +117,9 @@ export class QueueController {
         }
       }
 
+      const phaseChanged = phase !== this.phase;
       this.phase = phase;
-      this.current = { ...this.current, client, queues, error: null };
+      this.current = { ...this.current, client, queues, error: phaseChanged ? null : this.current.error };
       this.publish();
       if (phase === 'ReadyCheck' && this.current.autoaccept && !this.acceptedThisReadyCheck) {
         const ready = await this.lcu.request<{ state?: string }>('GET', '/lol-matchmaking/v1/ready-check');
@@ -129,7 +130,11 @@ export class QueueController {
       }
       return this.snapshot();
     } catch (error) {
-      this.current = { ...this.current, client: 'offline', autoaccept: false, error: String(error) };
+      const message = error instanceof Error ? error.message : String(error);
+      const unavailable = /Pasta do League não encontrada|ENOENT|ECONNREFUSED|Cliente do LoL não respondeu/.test(message);
+      const visibleError = unavailable ? (this.current.client === 'offline' ? null : 'Conexão com o cliente perdida.') : message;
+      this.phase = 'Offline';
+      this.current = { ...this.current, client: 'offline', autoaccept: false, error: visibleError };
       return this.publish();
     }
   }

@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { AppWorkflow } from '../src/main/workflow';
+import { queueControls } from '../src/renderer/view-model';
+import type { QueueSnapshot } from '../src/main/lcu/queue-controller';
+
+function fixture(fail = false, startError?: string) {
+  const calls: string[] = [];
+  let snapshot: QueueSnapshot = { client: 'offline', queues: [], selectedQueueId: null, autoaccept: false, error: null };
+  let listener: (value: QueueSnapshot) => void = () => undefined;
+  const queue = {
+    snapshot: () => snapshot,
+    onChange: (callback: (value: QueueSnapshot) => void) => { listener = callback; return () => undefined; },
+    startQueue: async (id: number) => { calls.push(`queue:${id}`); if (startError) throw new Error(startError); },
+    setAutoaccept: (value: boolean) => { calls.push(`autoaccept:${value}`); },
+  };
+  const assistant = { ask: async (_text: string, image?: string) => {
+    calls.push(image ? `image:${image}` : 'chat');
+    if (fail) throw new Error('limite atingido');
+    return 'Vamos revisar sua partida.';
+  } };
+  const workflow = new AppWorkflow(queue, async () => assistant, async sourceId => {
+    calls.push(`capture:${sourceId}`);
+    if (sourceId === 'gone') throw new Error('Janela não encontrada.');
+    return { path: 'C:/temp/screen.png', cleanup: async () => { calls.push('cleanup'); } };
+  }, () => undefined);
+  return { workflow, calls, setQueue: (value: QueueSnapshot) => { snapshot = value; listener(value); } };
+}
+
+describe('integrated workflow', () => {
+  it('gates queue controls and only starts the selected queue once per click', async () => {
+    const { workflow, calls, setQueue } = fixture();
+    expect(queueControls(workflow.getState(), 420).canStart).toBe(false);
+    setQueue({ client: 'connected', queues: [{ id: 420, name: 'Ranqueada Solo/Duo', available: true }], selectedQueueId: null, autoaccept: false, error: null });
+    expect(queueControls(workflow.getState(), 420).canStart).toBe(true);
+    await workflow.startQueue(420);
+    expect(calls).toEqual(['queue:420']);
+  });
+
+  it('starts each app session with Autoaccept disabled', () => {
+    expect(fixture().workflow.getState().autoaccept).toBe(false);
+    expect(fixture().workflow.getState().autoaccept).toBe(false);
+  });
+
+  it('shows a failed Codex turn without changing queue state', async () => {
+    const { workflow, calls, setQueue } = fixture(true);
+    setQueue({ client: 'queueing', queues: [], selectedQueueId: 420, autoaccept: true, error: null });
+    await workflow.sendMessage('Como fui?');
+    expect(workflow.getState().messages.at(-1)).toEqual({ role: 'error', text: 'limite atingido' });
+    expect(workflow.getState().autoaccept).toBe(true);
+    expect(calls).toEqual(['chat']);
+  });
+
+  it('captures only on explicit analysis and always removes the image', async () => {
+    const { workflow, calls } = fixture();
+    await workflow.sendMessage('Oi');
+    expect(calls).toEqual(['chat']);
+    await workflow.analyzeScreen('Como foi?', 'league');
+    expect(calls).toEqual(['chat', 'capture:league', 'image:C:/temp/screen.png', 'cleanup']);
+    await workflow.analyzeScreen('Veja', 'gone');
+    expect(calls.at(-1)).toBe('capture:gone');
+    expect(workflow.getState().messages.at(-1)).toEqual({ role: 'error', text: 'Janela não encontrada.' });
+  });
+
+  it('does not analyze the screen during a match', async () => {
+    const { workflow, calls, setQueue } = fixture();
+    setQueue({ client: 'in-game', queues: [], selectedQueueId: 420, autoaccept: false, error: null });
+    await expect(workflow.analyzeScreen('Veja a tela', 'league')).rejects.toThrow('durante a partida');
+    expect(calls).toEqual([]);
+  });
+
+  it('surfaces a required-position error and never substitutes a queue', async () => {
+    const message = 'Escolha a posição principal no cliente antes de iniciar esta fila.';
+    const { workflow, calls } = fixture(false, message);
+    await expect(workflow.startQueue(420)).rejects.toThrow(message);
+    expect(workflow.getState().error).toBe(message);
+    expect(calls).toEqual(['queue:420']);
+  });
+});

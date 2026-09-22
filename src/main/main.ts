@@ -1,18 +1,17 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { initialState, type AppState } from '../shared/contracts';
 import { Assistant } from './codex/assistant';
 import { CodexRpc } from './codex/rpc';
 import { captureSelectedWindow, listLeagueWindows } from './capture';
 import { LcuTransport } from './lcu/transport';
 import { QueueController } from './lcu/queue-controller';
+import { AppWorkflow } from './workflow';
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let quitting = false;
-let state: AppState = initialState();
 let leagueDirectory: string | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
 let codexProcess: ChildProcessWithoutNullStreams | null = null;
@@ -44,15 +43,12 @@ const lcu = new LcuTransport(async () => {
 });
 
 const controller = new QueueController(lcu);
-controller.onChange(snapshot => {
-  state = { ...state, ...snapshot };
-  publishState();
-});
+const workflow = new AppWorkflow(controller, getAssistant, captureSelectedWindow, publishState);
 
 async function pollClient(): Promise<void> { await controller.refresh(); }
 
 function publishState(): void {
-  mainWindow?.webContents.send('app:state', structuredClone(state));
+  mainWindow?.webContents.send('app:state', workflow.getState());
 }
 
 async function getAssistant(): Promise<Assistant> {
@@ -69,34 +65,9 @@ async function getAssistant(): Promise<Assistant> {
   return assistant;
 }
 
-async function askAssistant(value: unknown, sourceId?: unknown): Promise<void> {
-  if (typeof value !== 'string' || !value.trim() || value.length > 4000) throw new Error('Escreva uma mensagem de até 4000 caracteres.');
-  if (sourceId !== undefined && (typeof sourceId !== 'string' || !sourceId)) throw new Error('Selecione uma janela válida.');
-  if (state.busy) throw new Error('Aguarde a resposta atual.');
-  const text = value.trim();
-  state = { ...state, busy: true, error: null, messages: [...state.messages, { role: 'user', text }] };
-  publishState();
-  try {
-    let response: string;
-    if (sourceId === undefined) response = await (await getAssistant()).ask(text);
-    else {
-      const shot = await captureSelectedWindow(sourceId as string);
-      try { response = await (await getAssistant()).ask(text, shot.path); }
-      finally { await shot.cleanup(); }
-    }
-    state = { ...state, messages: [...state.messages, { role: 'assistant', text: response }] };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    state = { ...state, error: message, messages: [...state.messages, { role: 'error', text: message }] };
-  } finally {
-    state = { ...state, busy: false };
-    publishState();
-  }
-}
-
 function makeWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 460, height: 740, minWidth: 420, minHeight: 600,
+    width: 460, height: 830, minWidth: 420, minHeight: 700,
     title: 'LeagueParça', backgroundColor: '#111720', autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -104,6 +75,10 @@ function makeWindow(): void {
     },
   });
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url === 'https://support.riotgames.com/en-us/riot/events/third-party-applications') void shell.openExternal(url);
+    return { action: 'deny' };
+  });
   mainWindow.on('close', event => {
     if (!quitting) { event.preventDefault(); mainWindow?.hide(); }
   });
@@ -122,26 +97,20 @@ function makeTray(): void {
 }
 
 function bindIpc(): void {
-  ipcMain.handle('app:get-state', () => structuredClone(state));
+  ipcMain.handle('app:get-state', () => workflow.getState());
   ipcMain.handle('client:choose-directory', async () => {
     const result = await dialog.showOpenDialog(mainWindow!, { properties: ['openDirectory'], title: 'Selecione a pasta League of Legends' });
     if (result.canceled || !result.filePaths[0]) return;
     leagueDirectory = result.filePaths[0];
     await writeFile(settingsFile(), JSON.stringify({ directory: leagueDirectory }), 'utf8');
     await pollClient();
-    if (state.client === 'offline') { state = { ...state, error: 'Não foi possível conectar à pasta escolhida.' }; publishState(); }
+    if (workflow.getState().client === 'offline') workflow.setError('Não foi possível conectar à pasta escolhida.');
   });
   ipcMain.handle('capture:list-windows', () => listLeagueWindows());
-  ipcMain.handle('queue:start', async (_event, queueId: number) => {
-    if (!Number.isSafeInteger(queueId)) throw new Error('Selecione uma fila válida.');
-    await controller.startQueue(queueId);
-  });
-  ipcMain.handle('queue:autoaccept', (_event, enabled: boolean) => {
-    if (typeof enabled !== 'boolean') throw new Error('Valor inválido para Autoaccept.');
-    controller.setAutoaccept(enabled);
-  });
-  ipcMain.handle('assistant:ask', (_event, text: unknown) => askAssistant(text));
-  ipcMain.handle('assistant:analyze', (_event, text: unknown, sourceId: unknown) => askAssistant(text, sourceId));
+  ipcMain.handle('queue:start', (_event, queueId: number) => workflow.startQueue(queueId));
+  ipcMain.handle('queue:autoaccept', (_event, enabled: boolean) => workflow.setAutoaccept(enabled));
+  ipcMain.handle('assistant:ask', (_event, text: unknown) => workflow.sendMessage(text));
+  ipcMain.handle('assistant:analyze', (_event, text: unknown, sourceId: unknown) => workflow.analyzeScreen(text, sourceId));
 }
 
 app.whenReady().then(() => {

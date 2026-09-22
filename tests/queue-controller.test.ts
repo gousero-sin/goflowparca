@@ -136,4 +136,17 @@ describe('QueueController', () => {
     await expect(controller.startQueue(999)).rejects.toThrow();
     expect(fake.calls.filter(c => c.method === 'POST')).toHaveLength(0);
   });
+
+  it('keeps a lobby error visible until the client phase changes', async () => {
+    const fake = fakeClient();
+    fake.setPhase('Lobby');
+    const controller = new QueueController(fake.client);
+    await controller.refresh();
+    await expect(controller.startQueue(420)).rejects.toThrow('lobby atual pertence a outra fila');
+    await controller.refresh();
+    expect(controller.snapshot().error).toContain('lobby atual pertence a outra fila');
+    fake.setPhase('None');
+    await controller.refresh();
+    expect(controller.snapshot().error).toBeNull();
+  });
 });
