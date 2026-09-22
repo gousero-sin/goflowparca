@@ -1,0 +1,43 @@
+# LeagueParça — design da primeira versão
+
+## Objetivo
+
+Criar um parceiro de bordo pessoal para Windows que converse em português, use GPT-6 Luna pela sessão ChatGPT do Codex, observe o cliente do League of Legends quando solicitado e ajude a iniciar e aceitar uma fila escolhida pelo usuário. A primeira versão cobre o cliente e a análise pós-partida. Não oferece orientação durante a partida.
+
+## Experiência do usuário
+
+O aplicativo abre uma janela compacta, acessível também pela bandeja do Windows. A janela mostra o estado da conexão com o cliente do LoL, um seletor de filas disponíveis, um botão **Iniciar fila**, um controle **Autoaccept** e um chat com o botão **Analisar tela**. O usuário pode escolher a janela do cliente a capturar. O aplicativo nunca captura a tela continuamente.
+
+Ao pressionar **Iniciar fila**, o aplicativo inicia uma única busca na fila escolhida, desde que o cliente esteja conectado, a fila esteja disponível e o estado atual permita essa ação. Não volta à fila depois de uma partida. O controle Autoaccept começa desligado sempre que o aplicativo abre. Quando ativado, ele aceita uma vez cada confirmação nova de partida da fila escolhida enquanto o controle estiver ativo; evita chamadas duplicadas para a mesma confirmação. O usuário pode desligá-lo a qualquer momento. A ativação termina ao entrar na partida, ao sair da fila, ao desconectar do cliente ou ao fechar o aplicativo. O aplicativo não escolhe campeão, posição, runas nem executa ações durante a partida.
+
+Ao pressionar **Analisar tela**, o aplicativo captura a janela escolhida, envia a imagem e a pergunta do usuário ao GPT-6 Luna e apresenta a resposta no chat. Se a tela for do pós-jogo, a resposta pode resumir o resultado e sugerir pontos de revisão. As capturas temporárias são apagadas após o processamento ou falha. O histórico do chat da primeira versão fica somente na sessão do aplicativo; não há upload independente nem armazenamento próprio de imagens.
+
+## Arquitetura
+
+O aplicativo é construído com Electron e Node.js. O processo principal coordena três módulos independentes:
+
+1. **Interface**: janela compacta, bandeja, chat, indicadores de estado e controles explícitos. O renderer usa isolamento de contexto e só invoca operações permitidas por uma ponte IPC tipada.
+2. **Assistente**: inicia e conversa com um Codex App Server local por JSON-RPC, cria uma conversa com `gpt-6-luna` e usa a autenticação ChatGPT já existente no Codex CLI. Envia capturas como `localImage`. Não usa uma chave da API OpenAI. As ações de fila não são ferramentas disponíveis ao modelo.
+3. **Controlador de fila**: acompanha o estado do League Client API local, lista modos compatíveis, inicia a fila selecionada e reage a novas confirmações somente quando Autoaccept estiver ativo. Mantém uma máquina de estados e registra o identificador da confirmação já tratada. Não lê memória do jogo, não injeta código e não simula teclas.
+
+O estado compartilhado é mínimo: conexão com o cliente, fila selecionada, fase atual, Autoaccept ativo e conversa do assistente. A interface recebe eventos de mudança do processo principal. O controlador de fila e o assistente não chamam um ao outro; o processo principal medeia apenas os dados necessários à interface.
+
+## Falhas e limites
+
+- Sem cliente ou sessão válida: desabilitar ações de fila e mostrar o estado.
+- Fila indisponível, restrição do cliente, lobby incompatível ou posição obrigatória não escolhida: mostrar o motivo recebido do cliente e não tentar outra fila.
+- Erro ou mudança de formato no League Client API: interromper a automação, desligar Autoaccept e mostrar um erro recuperável.
+- Codex desconectado, modelo indisponível ou limite de uso atingido: mostrar o erro no chat; não acionar o controlador de fila.
+- Falha de captura: não enviar imagem e informar o usuário.
+- O League Client API não tem suporte oficial para aplicativos de terceiros. A Riot pode alterar seus endpoints. A automação de aceitação pode conflitar com a política da Riot sobre aplicativos que agem em nome do jogador. O app exibe esse risco ao lado do controle Autoaccept e oferece um link para a política. Não tenta ocultar a automação nem contornar o Vanguard.
+
+## Validação
+
+Testes automatizados cobrem a máquina de estados da fila: início único, confirmação nova, ausência de chamadas duplicadas, desligamento manual, desconexão, entrada em partida e não repetição da fila após o jogo. A interface e o assistente são testados com serviços simulados para estados normais e de erro. A integração real exige validação manual com o cliente do LoL disponível; o aplicativo não afirma compatibilidade com um patch sem essa validação.
+
+## Referências de produto
+
+- [Codex App Server](https://learn.chatgpt.com/docs/app-server): conversa local, seleção de modelo e entrada de imagem local.
+- [Autenticação do Codex](https://learn.chatgpt.com/docs/auth): login ChatGPT para acesso pela assinatura.
+- [League Client API](https://developer.riotgames.com/docs/lol): interface local sem suporte oficial para terceiros.
+- [Política da Riot para aplicativos de terceiros](https://support.riotgames.com/en-us/riot/events/third-party-applications): risco de ações automáticas em nome do jogador.
