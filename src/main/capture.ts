@@ -1,0 +1,25 @@
+import { desktopCapturer } from 'electron';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+type Source = { id: string; name: string; thumbnail: { isEmpty(): boolean; toPNG(): Buffer } };
+type GetSources = () => Promise<Source[]>;
+
+const sources: GetSources = () => desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 1920, height: 1080 } });
+const leagueWindow = (name: string) => /League of Legends|Riot Client/i.test(name);
+
+export async function listLeagueWindows(getSources: GetSources = sources): Promise<Array<{ id: string; name: string }>> {
+  return (await getSources()).filter(source => leagueWindow(source.name)).map(({ id, name }) => ({ id, name }));
+}
+
+export async function captureSelectedWindow(id: string, getSources: GetSources = sources): Promise<{ path: string; cleanup(): Promise<void> }> {
+  const source = (await getSources()).find(item => item.id === id && leagueWindow(item.name));
+  if (!source) throw new Error('Janela não encontrada. Abra o cliente e selecione a janela novamente.');
+  if (source.thumbnail.isEmpty()) throw new Error('A janela selecionada não pôde ser capturada.');
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'league-parca-'));
+  const file = path.join(directory, 'capture.png');
+  try { await writeFile(file, source.thumbnail.toPNG()); }
+  catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
+  return { path: file, cleanup: () => rm(directory, { recursive: true, force: true }) };
+}

@@ -1,7 +1,11 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Tray } from 'electron';
-import { access, readFile, writeFile } from 'node:fs/promises';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { initialState, type AppState } from '../shared/contracts';
+import { Assistant } from './codex/assistant';
+import { CodexRpc } from './codex/rpc';
+import { captureSelectedWindow, listLeagueWindows } from './capture';
 import { LcuTransport } from './lcu/transport';
 import { QueueController } from './lcu/queue-controller';
 
@@ -11,6 +15,8 @@ let quitting = false;
 let state: AppState = initialState();
 let leagueDirectory: string | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
+let codexProcess: ChildProcessWithoutNullStreams | null = null;
+let assistant: Assistant | null = null;
 
 const settingsFile = () => path.join(app.getPath('userData'), 'league-directory.json');
 const defaultDirectories = [
@@ -47,6 +53,45 @@ async function pollClient(): Promise<void> { await controller.refresh(); }
 
 function publishState(): void {
   mainWindow?.webContents.send('app:state', structuredClone(state));
+}
+
+async function getAssistant(): Promise<Assistant> {
+  if (assistant) return assistant;
+  const cwd = path.join(app.getPath('userData'), 'assistant');
+  await mkdir(cwd, { recursive: true });
+  const child = spawn('codex', ['app-server'], { cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  const rpc = new CodexRpc(line => child.stdin.write(line));
+  child.stdout.on('data', (data: Buffer) => rpc.feed(data));
+  child.on('error', error => { assistant = null; codexProcess = null; rpc.failAll(new Error(`Não foi possível iniciar o Codex: ${error.message}`)); });
+  child.on('exit', () => { assistant = null; codexProcess = null; rpc.failAll(new Error('O processo do Codex foi encerrado.')); });
+  codexProcess = child;
+  assistant = new Assistant(rpc, cwd);
+  return assistant;
+}
+
+async function askAssistant(value: unknown, sourceId?: unknown): Promise<void> {
+  if (typeof value !== 'string' || !value.trim() || value.length > 4000) throw new Error('Escreva uma mensagem de até 4000 caracteres.');
+  if (sourceId !== undefined && (typeof sourceId !== 'string' || !sourceId)) throw new Error('Selecione uma janela válida.');
+  if (state.busy) throw new Error('Aguarde a resposta atual.');
+  const text = value.trim();
+  state = { ...state, busy: true, error: null, messages: [...state.messages, { role: 'user', text }] };
+  publishState();
+  try {
+    let response: string;
+    if (sourceId === undefined) response = await (await getAssistant()).ask(text);
+    else {
+      const shot = await captureSelectedWindow(sourceId as string);
+      try { response = await (await getAssistant()).ask(text, shot.path); }
+      finally { await shot.cleanup(); }
+    }
+    state = { ...state, messages: [...state.messages, { role: 'assistant', text: response }] };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    state = { ...state, error: message, messages: [...state.messages, { role: 'error', text: message }] };
+  } finally {
+    state = { ...state, busy: false };
+    publishState();
+  }
 }
 
 function makeWindow(): void {
@@ -86,7 +131,7 @@ function bindIpc(): void {
     await pollClient();
     if (state.client === 'offline') { state = { ...state, error: 'Não foi possível conectar à pasta escolhida.' }; publishState(); }
   });
-  ipcMain.handle('capture:list-windows', () => []);
+  ipcMain.handle('capture:list-windows', () => listLeagueWindows());
   ipcMain.handle('queue:start', async (_event, queueId: number) => {
     if (!Number.isSafeInteger(queueId)) throw new Error('Selecione uma fila válida.');
     await controller.startQueue(queueId);
@@ -95,8 +140,8 @@ function bindIpc(): void {
     if (typeof enabled !== 'boolean') throw new Error('Valor inválido para Autoaccept.');
     controller.setAutoaccept(enabled);
   });
-  ipcMain.handle('assistant:ask', () => { throw new Error('Assistente ainda não conectado.'); });
-  ipcMain.handle('assistant:analyze', () => { throw new Error('Assistente ainda não conectado.'); });
+  ipcMain.handle('assistant:ask', (_event, text: unknown) => askAssistant(text));
+  ipcMain.handle('assistant:analyze', (_event, text: unknown, sourceId: unknown) => askAssistant(text, sourceId));
 }
 
 app.whenReady().then(() => {
@@ -108,4 +153,5 @@ app.on('before-quit', () => {
   quitting = true;
   if (pollTimer) clearInterval(pollTimer);
   controller.stop();
+  codexProcess?.kill();
 });
