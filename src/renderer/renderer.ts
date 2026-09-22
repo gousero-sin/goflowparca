@@ -36,7 +36,7 @@ function render(state: AppState): void {
   queueSelect.disabled = state.client !== 'connected' || state.busy;
   startButton.disabled = queueSelect.disabled || !queueSelect.value;
   autoaccept.checked = state.autoaccept;
-  autoaccept.disabled = !['connected', 'queueing', 'ready-check'].includes(state.client);
+  autoaccept.disabled = !['queueing', 'ready-check'].includes(state.client) || state.selectedQueueId === null;
   messages.replaceChildren();
   if (!state.messages.length) {
     const empty = document.createElement('p');

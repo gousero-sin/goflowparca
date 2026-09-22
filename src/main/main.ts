@@ -3,13 +3,14 @@ import { access, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { initialState, type AppState } from '../shared/contracts';
 import { LcuTransport } from './lcu/transport';
+import { QueueController } from './lcu/queue-controller';
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let quitting = false;
 let state: AppState = initialState();
 let leagueDirectory: string | null = null;
-let probeTimer: NodeJS.Timeout | null = null;
+let pollTimer: NodeJS.Timeout | null = null;
 
 const settingsFile = () => path.join(app.getPath('userData'), 'league-directory.json');
 const defaultDirectories = [
@@ -36,11 +37,13 @@ const lcu = new LcuTransport(async () => {
   return readFile(path.join(directory, 'lockfile'), 'utf8');
 });
 
-async function probeClient(): Promise<void> {
-  const connected = await lcu.probe();
-  const client = connected ? 'connected' : 'offline';
-  if (state.client !== client) { state = { ...state, client, autoaccept: false }; publishState(); }
-}
+const controller = new QueueController(lcu);
+controller.onChange(snapshot => {
+  state = { ...state, ...snapshot };
+  publishState();
+});
+
+async function pollClient(): Promise<void> { await controller.refresh(); }
 
 function publishState(): void {
   mainWindow?.webContents.send('app:state', structuredClone(state));
@@ -80,22 +83,29 @@ function bindIpc(): void {
     if (result.canceled || !result.filePaths[0]) return;
     leagueDirectory = result.filePaths[0];
     await writeFile(settingsFile(), JSON.stringify({ directory: leagueDirectory }), 'utf8');
-    await probeClient();
+    await pollClient();
     if (state.client === 'offline') { state = { ...state, error: 'Não foi possível conectar à pasta escolhida.' }; publishState(); }
   });
   ipcMain.handle('capture:list-windows', () => []);
-  ipcMain.handle('queue:start', () => { throw new Error('Cliente do LoL ainda não conectado.'); });
-  ipcMain.handle('queue:autoaccept', () => { state = { ...state, autoaccept: false }; publishState(); });
+  ipcMain.handle('queue:start', async (_event, queueId: number) => {
+    if (!Number.isSafeInteger(queueId)) throw new Error('Selecione uma fila válida.');
+    await controller.startQueue(queueId);
+  });
+  ipcMain.handle('queue:autoaccept', (_event, enabled: boolean) => {
+    if (typeof enabled !== 'boolean') throw new Error('Valor inválido para Autoaccept.');
+    controller.setAutoaccept(enabled);
+  });
   ipcMain.handle('assistant:ask', () => { throw new Error('Assistente ainda não conectado.'); });
   ipcMain.handle('assistant:analyze', () => { throw new Error('Assistente ainda não conectado.'); });
 }
 
 app.whenReady().then(() => {
   bindIpc(); makeWindow(); makeTray();
-  void probeClient();
-  probeTimer = setInterval(() => { void probeClient(); }, 3000);
+  void pollClient();
+  pollTimer = setInterval(() => { void pollClient(); }, 1000);
 });
 app.on('before-quit', () => {
   quitting = true;
-  if (probeTimer) clearInterval(probeTimer);
+  if (pollTimer) clearInterval(pollTimer);
+  controller.stop();
 });
