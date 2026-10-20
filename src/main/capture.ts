@@ -9,13 +9,20 @@ type GetSources = () => Promise<Source[]>;
 const captureSources: GetSources = () => desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 1920, height: 1080 } });
 const listSources: GetSources = () => desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } });
 const leagueWindow = (name: string) => /^League of Legends(?: Client)?$/i.test(name.trim());
+/** The match itself (a different window from the client). */
+const gameWindow = (name: string) => /^League of Legends \(TM\) Client$/i.test(name.trim());
 
 export async function listLeagueWindows(getSources: GetSources = listSources): Promise<Array<{ id: string; name: string }>> {
   return (await getSources()).filter(source => leagueWindow(source.name)).map(({ id, name }) => ({ id, name }));
 }
 
+/** The running match's window, for the in-game augment and "look at my screen" requests. */
+export async function findGameWindow(getSources: GetSources = listSources): Promise<string | null> {
+  return (await getSources()).find(source => gameWindow(source.name))?.id ?? null;
+}
+
 export async function captureSelectedWindow(id: string, getSources: GetSources = captureSources): Promise<{ path: string; cleanup(): Promise<void> }> {
-  const source = (await getSources()).find(item => item.id === id && leagueWindow(item.name));
+  const source = (await getSources()).find(item => item.id === id && (leagueWindow(item.name) || gameWindow(item.name)));
   if (!source) throw new Error('Janela não encontrada. Abra o cliente e selecione a janela novamente.');
   if (source.thumbnail.isEmpty()) throw new Error('A janela selecionada não pôde ser capturada.');
   const directory = await mkdtemp(path.join(os.tmpdir(), 'league-parca-'));

@@ -1,19 +1,74 @@
 {
   "name": "league-parca",
-  "version": "0.1.0",
+  "version": "0.3.0",
+  "productName": "LeagueParça",
+  "description": "Parceiro de bordo para o cliente do League of Legends.",
+  "author": "Gousero",
   "private": true,
   "main": "dist/main.cjs",
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "start": "pnpm build && electron ."
+    "start": "pnpm build && electron .",
+    "preview": "node scripts/preview.mjs",
+    "icons": "electron scripts/make-icons.cjs",
+    "dist": "pnpm build && electron-builder --win"
   },
   "devDependencies": {
     "@types/node": "^26.6.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "electron": "^44.4.3",
+    "electron-builder": "^26.15.3",
     "esbuild": "^0.28.2",
+    "framer-motion": "^12.43.0",
+    "goflow-core": "file:vendor/goflow-core",
+    "lucide-react": "~0.562.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.1"
+  },
+  "build": {
+    "appId": "com.leagueparca.app",
+    "productName": "LeagueParça",
+    "executableName": "LeagueParca",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "dist/**",
+      "!dist/parca-keys.exe",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dist/parca-keys.exe",
+        "to": "parca-keys.exe"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "LeagueParca-Setup-${version}.exe",
+      "shortcutName": "LeagueParça",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

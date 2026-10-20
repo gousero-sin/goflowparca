@@ -11,6 +11,10 @@ function fixture(fail = false, startError?: string) {
     snapshot: () => snapshot,
     onChange: (callback: (value: QueueSnapshot) => void) => { listener = callback; return () => undefined; },
     startQueue: async (id: number) => { calls.push(`queue:${id}`); if (startError) throw new Error(startError); },
+    cancelSearch: async () => { calls.push('cancel'); },
+    respondReadyCheck: async (accept: boolean) => { calls.push(`ready:${accept}`); },
+    leaveLobby: async () => { calls.push('leave'); },
+    clearError: () => { calls.push('clear-error'); },
     setAutoaccept: (value: boolean) => { calls.push(`autoaccept:${value}`); },
   };
   const assistant = { ask: async (_text: string, image?: string) => {
@@ -36,9 +40,11 @@ describe('integrated workflow', () => {
     expect(calls).toEqual(['queue:420']);
   });
 
-  it('starts each app session with Autoaccept disabled', () => {
-    expect(fixture().workflow.getState().autoaccept).toBe(false);
-    expect(fixture().workflow.getState().autoaccept).toBe(false);
+  it('mirrors the queue controller\'s Autoaccept, set from the saved preference', () => {
+    const { workflow, setQueue } = fixture();
+    expect(workflow.getState().autoaccept).toBe(false);
+    setQueue({ client: 'connected', queues: [], selectedQueueId: null, autoaccept: true, error: null });
+    expect(workflow.getState().autoaccept).toBe(true);
   });
 
   it('shows a failed Codex turn without changing queue state', async () => {
@@ -86,6 +92,10 @@ describe('integrated workflow', () => {
       snapshot: () => ({ client: 'connected', queues: [], selectedQueueId: null, autoaccept: false, error: null } as QueueSnapshot),
       onChange: (callback: typeof listener) => { listener = callback; return () => undefined; },
       startQueue: async () => undefined,
+      cancelSearch: async () => undefined,
+      respondReadyCheck: async () => undefined,
+      leaveLobby: async () => undefined,
+      clearError: () => undefined,
       setAutoaccept: () => undefined,
     };
     const workflow = new AppWorkflow(queue, async () => ({ ask: async () => { calls.push('sent'); return 'reply'; } }), () => pending, () => undefined);

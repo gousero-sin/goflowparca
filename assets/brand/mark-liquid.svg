@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="340" viewBox="0 0 320 340" role="img" aria-labelledby="title desc">
+  <title id="title">Símbolo líquido GoFlowOS</title>
+  <desc id="desc">Duas correntes de vidro aquático se encontram em uma gota aberta.</desc>
+  <defs>
+    <path id="current-left" d="M156 103 C163 126 157 145 139 161 C103 191 70 227 74 267 C77 306 108 332 159 331 C134 318 115 296 119 266 C125 230 153 202 165 179 C181 147 177 122 156 103 Z"/>
+    <path id="current-right" d="M183 27 C169 45 170 64 189 86 C212 112 248 127 271 158 C303 202 301 255 270 291 C247 318 215 326 179 314 C212 303 235 274 232 242 C229 209 214 190 188 164 C161 136 158 112 169 92 C180 73 176 53 183 27 Z"/>
+
+    <linearGradient id="left-glass" gradientUnits="userSpaceOnUse" x1="81" y1="300" x2="174" y2="112">
+      <stop offset="0" stop-color="#0A4553"/>
+      <stop offset=".13" stop-color="#34B6BC"/>
+      <stop offset=".27" stop-color="#A5F5E8"/>
+      <stop offset=".38" stop-color="#2494A0"/>
+      <stop offset=".57" stop-color="#0D6678"/>
+      <stop offset=".78" stop-color="#77E8DD"/>
+      <stop offset="1" stop-color="#E3FFF7"/>
+    </linearGradient>
+    <linearGradient id="right-glass" gradientUnits="userSpaceOnUse" x1="169" y1="38" x2="293" y2="292">
+      <stop offset="0" stop-color="#E9FFF9"/>
+      <stop offset=".13" stop-color="#7BE7DD"/>
+      <stop offset=".27" stop-color="#15697A"/>
+      <stop offset=".42" stop-color="#A9F8EB"/>
+      <stop offset=".53" stop-color="#ECFFF9"/>
+      <stop offset=".67" stop-color="#53CFCB"/>
+      <stop offset=".85" stop-color="#0F6575"/>
+      <stop offset="1" stop-color="#A5F5E6"/>
+    </linearGradient>
+    <linearGradient id="left-rim" gradientUnits="userSpaceOnUse" x1="79" y1="155" x2="160" y2="325">
+      <stop stop-color="#EEFFFA" stop-opacity=".95"/>
+      <stop offset=".38" stop-color="#9CF2E9" stop-opacity=".48"/>
+      <stop offset=".7" stop-color="#0C5262" stop-opacity=".82"/>
+      <stop offset="1" stop-color="#E8FFF7" stop-opacity=".96"/>
+    </linearGradient>
+    <linearGradient id="right-rim" gradientUnits="userSpaceOnUse" x1="180" y1="37" x2="280" y2="303">
+      <stop stop-color="#F6FFFA"/>
+      <stop offset=".25" stop-color="#83E9DF" stop-opacity=".84"/>
+      <stop offset=".5" stop-color="#E9FFF7" stop-opacity=".96"/>
+      <stop offset=".76" stop-color="#4DBABF" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#F0FFF9"/>
+    </linearGradient>
+    <linearGradient id="caustic" gradientUnits="userSpaceOnUse" x1="124" y1="142" x2="254" y2="292">
+      <stop stop-color="#F5FFFA" stop-opacity=".92"/>
+      <stop offset=".41" stop-color="#D8FFF5" stop-opacity=".24"/>
+      <stop offset=".74" stop-color="#80EBE5" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#F5FFFA" stop-opacity=".85"/>
+    </linearGradient>
+    <radialGradient id="inner-depth" gradientUnits="userSpaceOnUse" cx="221" cy="204" r="117">
+      <stop stop-color="#F6FFFB" stop-opacity=".56"/>
+      <stop offset=".41" stop-color="#C6FFF2" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#0B5768" stop-opacity=".42"/>
+    </radialGradient>
+    <filter id="liquid-halo" x="-40%" y="-30%" width="180%" height="170%">
+      <feGaussianBlur stdDeviation="4.5"/>
+    </filter>
+  </defs>
+
+  <!-- The artwork has no painted canvas; both ribbons remain separate vectors. -->
+  <g transform="translate(-26 -10)">
+    <g opacity=".22" filter="url(#liquid-halo)">
+      <use href="#current-left" fill="#4DD9BC"/>
+      <use href="#current-right" fill="#4DD9BC"/>
+    </g>
+
+    <use href="#current-left" fill="url(#left-glass)" stroke="#0A4654" stroke-width="2.2"/>
+    <use href="#current-right" fill="url(#right-glass)" stroke="#0B4A57" stroke-width="2.2"/>
+    <use href="#current-right" fill="url(#inner-depth)" opacity=".62"/>
+    <use href="#current-left" fill="none" stroke="url(#left-rim)" stroke-width="1.45"/>
+    <use href="#current-right" fill="none" stroke="url(#right-rim)" stroke-width="1.45"/>
+
+    <path d="M151 111 C158 135 148 147 127 169 C100 197 78 229 78 259" fill="none" stroke="url(#caustic)" stroke-width="3.2" stroke-linecap="round" opacity=".77"/>
+    <path d="M94 286 C108 312 131 322 155 324" fill="none" stroke="#D8FFF5" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>
+    <path d="M181 39 C179 61 189 79 213 99 C250 129 278 157 289 193" fill="none" stroke="#F7FFFB" stroke-width="3" stroke-linecap="round" opacity=".82"/>
+    <path d="M182 99 C173 121 185 143 206 164 C239 197 254 228 241 266" fill="none" stroke="url(#caustic)" stroke-width="2.4" stroke-linecap="round" opacity=".67"/>
+    <path d="M190 311 C233 320 269 287 285 250" fill="none" stroke="#E9FFF8" stroke-width="2.3" stroke-linecap="round" opacity=".88"/>
+    <path d="M113 256 C119 226 142 197 160 178" fill="none" stroke="#E2FFF8" stroke-width="1.1" stroke-linecap="round" opacity=".66"/>
+    <path d="M206 119 C242 142 263 171 276 202" fill="none" stroke="#0B6677" stroke-width="4.1" stroke-linecap="round" opacity=".22"/>
+  </g>
+</svg>

@@ -1,0 +1,33 @@
+{
+  "name": "goflow-core",
+  "version": "2.0.0",
+  "description": "GoFlowOS 2.0 — design system aquático Surface/Abyss para React",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "style": "./dist/goflow-core.css",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./styles.css": "./dist/goflow-core.css",
+    "./intro.mp4": "./media/goflowIntro.mp4"
+  },
+  "files": [
+    "dist",
+    "media",
+    "README.md",
+    "BRAND_2.0.md"
+  ],
+  "peerDependencies": {
+    "framer-motion": "^12.28.2",
+    "lucide-react": "^0.562.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "liquid-glass-react": "^1.1.1",
+    "web-vitals": "^5.2.0"
+  }
+}

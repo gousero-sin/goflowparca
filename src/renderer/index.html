@@ -1,42 +1,14 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: parca:; font-src 'self' data:; media-src 'self'; connect-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LeagueParça</title>
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./renderer.css" />
   <script src="./renderer.js" defer></script>
 </head>
 <body>
-  <main class="app">
-    <header class="header">
-      <div class="brand-mark" aria-hidden="true">P</div>
-      <div><span class="eyebrow">SEU PARCEIRO DE BORDO</span><h1>LeagueParça</h1></div>
-      <div id="connection-dot" class="connection-dot" title="Cliente desconectado"></div>
-    </header>
-    <section class="panel status-panel" aria-labelledby="status-title">
-      <div class="section-heading"><h2 id="status-title">Cliente</h2><span id="client-status" class="status-pill">Desconectado</span></div>
-      <p id="client-detail" class="muted">Abra o cliente do League para conectar.</p>
-      <button id="choose-directory" class="text-button" type="button">Escolher pasta do League</button>
-    </section>
-    <section class="panel queue-panel" aria-labelledby="queue-title">
-      <div class="section-heading"><h2 id="queue-title">Fila</h2><span class="eyebrow">UMA BUSCA POR VEZ</span></div>
-      <label class="field-label" for="queue-select">Modo de jogo</label>
-      <select id="queue-select" disabled><option value="">Cliente desconectado</option></select>
-      <button id="start-queue" class="primary-button" type="button" disabled>Iniciar fila</button>
-      <div class="toggle-row"><div><strong>Autoaccept</strong><small>Aceitar confirmações desta fila</small></div><label class="switch"><input id="autoaccept" type="checkbox" disabled /><span></span></label></div>
-      <p class="policy-note">A automação pode contrariar as <a href="https://support.riotgames.com/en-us/riot/events/third-party-applications" target="_blank" rel="noreferrer">regras da Riot para apps de terceiros</a>.</p>
-    </section>
-    <section class="panel chat-panel" aria-labelledby="chat-title">
-      <div class="section-heading"><h2 id="chat-title">Converse com seu Parça</h2><span class="model-pill">GPT-6 Luna</span></div>
-      <div id="messages" class="messages" role="log" aria-live="polite"><p class="empty-chat">Pergunte sobre o cliente ou peça uma análise depois da partida.</p></div>
-      <label class="field-label" for="window-select">Janela para analisar</label>
-      <select id="window-select"><option value="">Selecione uma janela</option></select>
-      <form id="chat-form" class="chat-form"><input id="chat-input" type="text" placeholder="O que vamos revisar?" autocomplete="off" /><button id="send-button" class="send-button" type="submit">Enviar</button></form>
-      <button id="analyze-screen" class="secondary-button" type="button">Analisar tela</button>
-    </section>
-    <p id="app-error" class="app-error" role="alert" hidden></p>
-  </main>
+  <div id="root"></div>
 </body>
 </html>

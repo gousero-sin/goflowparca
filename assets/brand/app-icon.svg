@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="GoFlowOS application icon"><title>GoFlowOS application icon</title>
+<defs>
+  <linearGradient id="glass-left" x1="0" y1="0" x2=".94" y2="1">
+    <stop offset="0" stop-color="#E4FFF9" stop-opacity=".94"/>
+    <stop offset=".19" stop-color="#7EEFE0" stop-opacity=".98"/>
+    <stop offset=".47" stop-color="#148697" stop-opacity=".94"/>
+    <stop offset=".68" stop-color="#0B4658" stop-opacity=".98"/>
+    <stop offset=".89" stop-color="#6DEADB" stop-opacity=".96"/>
+    <stop offset="1" stop-color="#EBFFF9"/>
+  </linearGradient>
+  <linearGradient id="glass-right" x1=".1" y1="0" x2=".9" y2="1">
+    <stop offset="0" stop-color="#FCFFF7"/>
+    <stop offset=".17" stop-color="#B9F6EC" stop-opacity=".95"/>
+    <stop offset=".40" stop-color="#3DBEBC" stop-opacity=".93"/>
+    <stop offset=".58" stop-color="#ECFFF7" stop-opacity=".92"/>
+    <stop offset=".78" stop-color="#59D4CD" stop-opacity=".96"/>
+    <stop offset="1" stop-color="#E9FFF7"/>
+  </linearGradient>
+  <linearGradient id="glass-dark" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#8DF3E5"/>
+    <stop offset=".35" stop-color="#257F8C"/>
+    <stop offset=".7" stop-color="#092E3B"/>
+    <stop offset="1" stop-color="#64E3D7"/>
+  </linearGradient>
+  <linearGradient id="panel-dark" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#08222A"/>
+    <stop offset="1" stop-color="#03151C"/>
+  </linearGradient>
+  <linearGradient id="panel-light" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FFFDF7"/>
+    <stop offset="1" stop-color="#E4F2EF"/>
+  </linearGradient>
+  <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#193B45" stop-opacity=".04"/>
+    <stop offset=".4" stop-color="#3FC8C3" stop-opacity=".22"/>
+    <stop offset="1" stop-color="#071B22" stop-opacity=".88"/>
+  </linearGradient>
+  <radialGradient id="glow"><stop stop-color="#4DD9BC" stop-opacity=".45"/><stop offset="1" stop-color="#4DD9BC" stop-opacity="0"/></radialGradient>
+  <radialGradient id="orb"><stop offset="0" stop-color="#163F4B" stop-opacity=".22"/><stop offset=".76" stop-color="#40CBC8" stop-opacity=".10"/><stop offset=".9" stop-color="#B8F5E8" stop-opacity=".7"/><stop offset="1" stop-color="#071B22" stop-opacity=".1"/></radialGradient>
+  <filter id="soft-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>
+  <filter id="thin-glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2"/></filter>
+  <filter id="shadow" x="-30%" y="-40%" width="160%" height="180%"><feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#00131B" flood-opacity=".38"/></filter>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#panel-dark)"/><circle cx="256" cy="258" r="195" fill="url(#glow)" opacity=".55"/><g transform="translate(81 69) scale(1.094)"><path d="M156 103 C163 126 157 145 139 161 C103 191 70 227 74 267 C77 306 108 332 159 331 C134 318 115 296 119 266 C125 230 153 202 165 179 C181 147 177 122 156 103 Z" fill="url(#glass-left)" stroke="#DFFFF7" stroke-opacity=".77" stroke-width="1.8"/>
+        <path d="M183 27 C169 45 170 64 189 86 C212 112 248 127 271 158 C303 202 301 255 270 291 C247 318 215 326 179 314 C212 303 235 274 232 242 C229 209 214 190 188 164 C161 136 158 112 169 92 C180 73 176 53 183 27 Z" fill="url(#glass-right)" stroke="#DFFFF7" stroke-opacity=".85" stroke-width="1.7"/>
+        <path d="M151 112 C151 137 132 154 108 183 C83 216 72 246 79 270 C76 238 97 209 129 181 C155 158 166 137 151 112 Z" fill="#E8FFF8" opacity=".54"/>
+        <path d="M184 39 C180 61 200 89 225 107 C263 135 284 167 289 199 C291 158 257 128 228 110 C200 91 185 67 184 39 Z" fill="#FFFFFF" opacity=".70"/>
+        <path d="M86 274 C101 307 130 320 162 323" fill="none" stroke="#EAFFF8" stroke-opacity=".8" stroke-width="3" stroke-linecap="round"/>
+        <path d="M184 310 C228 324 267 293 284 249" fill="none" stroke="#DFFFF9" stroke-opacity=".76" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M117 258 C119 226 149 195 160 177" fill="none" stroke="#BAFFF2" stroke-opacity=".56" stroke-width="1.5"/>
+        <path d="M194 169 C226 199 243 224 232 263" fill="none" stroke="#0D6273" stroke-opacity=".55" stroke-width="2.5"/>
+        <path d="M85 268 C86 238 113 192 142 165 C119 196 103 223 103 251 C103 275 115 296 131 309 C101 297 86 284 85 268 Z" fill="#DFFFF7" opacity=".19"/>
+        <path d="M191 111 C238 151 263 193 257 238 C254 266 241 287 221 305 C265 284 285 250 282 216 C278 171 246 138 211 120 Z" fill="#0B5F70" opacity=".22"/>
+        <path d="M199 112 C223 134 247 147 265 176" fill="none" stroke="#FFFFFF" stroke-opacity=".51" stroke-width="4" stroke-linecap="round"/></g></svg>

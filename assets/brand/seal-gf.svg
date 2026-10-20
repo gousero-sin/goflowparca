@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="GoFlowOS GF seal"><title>GoFlowOS GF seal</title>
+<defs>
+  <linearGradient id="glass-left" x1="0" y1="0" x2=".94" y2="1">
+    <stop offset="0" stop-color="#E4FFF9" stop-opacity=".94"/>
+    <stop offset=".19" stop-color="#7EEFE0" stop-opacity=".98"/>
+    <stop offset=".47" stop-color="#148697" stop-opacity=".94"/>
+    <stop offset=".68" stop-color="#0B4658" stop-opacity=".98"/>
+    <stop offset=".89" stop-color="#6DEADB" stop-opacity=".96"/>
+    <stop offset="1" stop-color="#EBFFF9"/>
+  </linearGradient>
+  <linearGradient id="glass-right" x1=".1" y1="0" x2=".9" y2="1">
+    <stop offset="0" stop-color="#FCFFF7"/>
+    <stop offset=".17" stop-color="#B9F6EC" stop-opacity=".95"/>
+    <stop offset=".40" stop-color="#3DBEBC" stop-opacity=".93"/>
+    <stop offset=".58" stop-color="#ECFFF7" stop-opacity=".92"/>
+    <stop offset=".78" stop-color="#59D4CD" stop-opacity=".96"/>
+    <stop offset="1" stop-color="#E9FFF7"/>
+  </linearGradient>
+  <linearGradient id="glass-dark" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#8DF3E5"/>
+    <stop offset=".35" stop-color="#257F8C"/>
+    <stop offset=".7" stop-color="#092E3B"/>
+    <stop offset="1" stop-color="#64E3D7"/>
+  </linearGradient>
+  <linearGradient id="panel-dark" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#08222A"/>
+    <stop offset="1" stop-color="#03151C"/>
+  </linearGradient>
+  <linearGradient id="panel-light" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FFFDF7"/>
+    <stop offset="1" stop-color="#E4F2EF"/>
+  </linearGradient>
+  <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#193B45" stop-opacity=".04"/>
+    <stop offset=".4" stop-color="#3FC8C3" stop-opacity=".22"/>
+    <stop offset="1" stop-color="#071B22" stop-opacity=".88"/>
+  </linearGradient>
+  <radialGradient id="glow"><stop stop-color="#4DD9BC" stop-opacity=".45"/><stop offset="1" stop-color="#4DD9BC" stop-opacity="0"/></radialGradient>
+  <radialGradient id="orb"><stop offset="0" stop-color="#163F4B" stop-opacity=".22"/><stop offset=".76" stop-color="#40CBC8" stop-opacity=".10"/><stop offset=".9" stop-color="#B8F5E8" stop-opacity=".7"/><stop offset="1" stop-color="#071B22" stop-opacity=".1"/></radialGradient>
+  <filter id="soft-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>
+  <filter id="thin-glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2"/></filter>
+  <filter id="shadow" x="-30%" y="-40%" width="160%" height="180%"><feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#00131B" flood-opacity=".38"/></filter>
+</defs>
+<rect width="120" height="120" fill="#071B22"/><g transform="translate(15 15) scale(2.143)" fill="none" stroke="#D75D45" stroke-linecap="square">
+      <rect x="2" y="2" width="38" height="38" rx="2" stroke-width="1.8"/>
+      <path d="M13 11 H28 V16 H20 V29 H29 V24 H24 M31 11 V31 M11 31 H18" stroke-width="2.6"/>
+      <path d="M7 7 H11 M31 35 H35" stroke-width="1.4"/>
+    </g></svg>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LcuTransport, parseLockfile } from '../src/main/lcu/transport';
+import { LcuTransport, parseLockfile, remoteTimeout, type LcuRequest } from '../src/main/lcu/transport';
 
 const lockfile = 'LeagueClient:12:54321:secret:https';
 
@@ -30,6 +30,15 @@ describe('LcuTransport', () => {
     await expect(lcu.request('GET', 'https://evil.example')).rejects.toThrow();
     await expect(lcu.request('GET', '//evil.example')).rejects.toThrow();
     expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives slow calls a longer timeout only when asked', async () => {
+    const request = vi.fn(async (_request: LcuRequest) => ({ status: 200, body: '[]' }));
+    const lcu = new LcuTransport(async () => lockfile, request);
+    await lcu.request('GET', '/lol-gameflow/v1/gameflow-phase');
+    expect(request.mock.calls[0][0]).not.toHaveProperty('timeout');
+    await lcu.request('GET', '/lol-match-history/v1/products/lol/current-summoner/matches', undefined, { timeout: remoteTimeout });
+    expect(request.mock.calls[1][0]).toMatchObject({ timeout: 20_000 });
   });
 
   it('treats a stale lockfile as offline', async () => {
