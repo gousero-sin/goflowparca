@@ -90,11 +90,13 @@ describe('builds in the chat', () => {
     expect(applied).toHaveLength(1);
   });
 
-  it('keeps the build of my champion as the build of the match, until the next champion select', async () => {
+  it('a build in the assistant\'s reply never becomes the build of the match; a new champion select clears it', async () => {
     const { workflow, emit, prompts } = fixture();
     const pick = (champion: string, sessionKey: string) => workflow.setDetails({ ...emptyDetails(), phase: 'ChampSelect', champSelect: { champion, position: null, allies: [], enemies: [], complete: false, sessionKey } });
     pick('Ahri', 's1');
     await workflow.sendMessage('Build da Ahri');
+    expect(workflow.currentGamePlan()).toBeNull();
+    workflow.setGamePlan({ champion: 'Ahri', items: [{ block: 'Core', items: [{ name: 'Eco de Luden' }] }] });
     expect(workflow.currentGamePlan()?.champion).toBe('Ahri');
     emit('in-game');
     workflow.setDetails({ ...emptyDetails(), phase: 'InProgress', game: aram });
@@ -105,6 +107,7 @@ describe('builds in the chat', () => {
     expect(await workflow.askLive('[Partida ao vivo] E agora?')).toBe('Vai de Luden.');
     expect(prompts.at(-1)).toContain('[Partida ao vivo — 05:00]');
     expect(workflow.getState().messages).toHaveLength(shown);
+    expect(workflow.currentGamePlan()?.items?.[0].items[0].name).toBe('Eco de Luden');
 
     emit('champ-select');
     pick('Yasuo', 's2');
@@ -117,10 +120,12 @@ describe('builds in the chat', () => {
     emit('in-game');
     workflow.setLiveChampion('Mel');
     expect(workflow.myChampion()).toBe('Mel');
-    await workflow.askLive('[Partida ao vivo] Build?'); // The fixture answers with an Ahri build.
+    workflow.setGamePlan({ champion: 'Ahri' }); // Another champion's build is never the match's.
     expect(workflow.currentGamePlan()).toBeNull();
     workflow.setLiveChampion('Ahri');
-    await workflow.askLive('[Partida ao vivo] Build?');
+    await workflow.askLive('[Partida ao vivo] Build?'); // The fixture answers with an Ahri build: tips only.
+    expect(workflow.currentGamePlan()).toBeNull();
+    workflow.setGamePlan({ champion: 'Ahri' });
     expect(workflow.currentGamePlan()?.champion).toBe('Ahri');
   });
 

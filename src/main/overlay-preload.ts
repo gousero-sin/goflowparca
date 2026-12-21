@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { LiveTip, OverlayApi } from '../shared/contracts';
+import type { LiveTip, OfferMark, OverlayApi } from '../shared/contracts';
 
-// The overlay page only receives tips: no other IPC is reachable from it.
+// The overlay pages only receive tips and augment marks: no other IPC is reachable from them.
 const api: OverlayApi = {
   onTip: callback => {
     const listener = (_event: Electron.IpcRendererEvent, tip: LiveTip, speak: unknown) => callback(tip, speak === true);
@@ -12,6 +12,11 @@ const api: OverlayApi = {
     const listener = (_event: Electron.IpcRendererEvent, kind: LiveTip['kind']) => callback(kind);
     ipcRenderer.on('overlay:dismiss', listener);
     return () => ipcRenderer.removeListener('overlay:dismiss', listener);
+  },
+  onOffer: callback => {
+    const listener = (_event: Electron.IpcRendererEvent, marks: OfferMark[] | null) => callback(marks);
+    ipcRenderer.on('overlay:offer', listener);
+    return () => ipcRenderer.removeListener('overlay:offer', listener);
   },
 };
 

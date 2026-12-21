@@ -8,12 +8,18 @@
   const navigators = new Set();
   const ddragon = 'https://ddragon.leagueoflegends.com/cdn';
 
+  // The augment cards of a real match (Hwei), as the screen reader and the rating return them.
+  const offerOptions = [
+    { id: 1416, name: 'Alma Hextec', tier: 'S', best: false, sample: { games: 502, wins: 245 }, champion: { games: 9, wins: 5 }, opggTier: null, x: 0.308 },
+    { id: 1044, name: 'Geladinho', tier: 'S+', best: true, sample: { games: 324, wins: 162 }, champion: { games: 10, wins: 7 }, opggTier: null, x: 0.5 },
+    { id: 1046, name: 'Alma Infernal', tier: 'B', best: false, sample: { games: 471, wins: 225 }, champion: { games: 4, wins: 4 }, opggTier: 4, x: 0.692 },
+  ];
   const liveTips = [
     { id: 't1', kind: 'item', title: 'Próximo item', text: 'Capuz da Morte de Rabadon: faltam 850 de ouro — ~43 CS ou 3 abates.', time: 612 },
     { id: 't2', kind: 'benchmark', title: 'Benchmark', text: '10 min: 62 CS, 19 abaixo da média local (81) · ouro -400 — priorize o farm nas próximas waves.', time: 602 },
     { id: 't3', kind: 'ai', title: 'Parça', text: 'O Zed já fechou Youmuu: compre a Ampulheta antes do Rabadon e só entre na luta depois que ele usar a ultimate.', time: 640 },
     { id: 't4', kind: 'scouting', title: 'Scouting', text: 'Zed vem forte: 9V 2D com o campeão.', time: 20 },
-    { id: 't5', kind: 'augment', title: 'Aprimoramento', text: 'Pegue Tudo por Você: combina com a Chama Sombria. Se vier Arquimago, troque o Rabadon pelo Cajado do Vazio.', time: 705 },
+    { id: 't5', kind: 'augment', title: 'Aprimoramento', text: 'Pegue Geladinho (S+): 50,0% em 324 jogos · com Hwei: 7V em 10.', time: 544, offer: { top: 0.404, options: offerOptions } },
   ];
 
   // The overlay page only needs tips.
@@ -21,6 +27,8 @@
     window.parcaOverlay = {
       onTip: callback => { liveTips.slice(-3).forEach((tip, index) => setTimeout(() => callback(tip, params.get('voice') === 'on'), 100 + index * 250)); return () => undefined; },
       onDismiss: () => () => undefined,
+      // /overlay.html#offer: the marks over the cards, in a strip as tall as the window.
+      onOffer: callback => { setTimeout(() => callback(offerOptions.map((option, index) => ({ ...option, left: [0.152, 0.5, 0.848][index] }))), 100); return () => undefined; },
     };
     return;
   }
@@ -102,20 +110,20 @@
     key: '777:103', championId: 103, champion: 'Ahri', group: 'mayhem', position: null, opponent: null, opponentId: null,
     enemies: ['Zed', 'Lux', 'Garen', 'Jinx', 'Nami'], enemyIds: [238, 99, 86, 222, 267],
     plan,
-    sources: { runes: 'stats', spells: 'stats', items: 'luna', skills: 'stats' },
-    samples: { champion: sample(312, 0.543), runes: sample(181, 0.552), spells: sample(296, 0.547), skills: sample(204, 0.55) },
+    sources: { runes: 'opgg', spells: 'opgg', items: 'opgg', skills: 'opgg' },
+    samples: { champion: sample(312, 0.543), runes: sample(18120, 0.552), spells: sample(29604, 0.547), items: sample(4210, 0.561), skills: sample(20410, 0.55) },
     patch: '16.20', augments: augmentStats,
     alternatives: {
       runes: [
-        { primaryStyleId: 8100, subStyleId: 8200, perks: [8112, 8139, 8137, 8106, 8226, 8210, 5008, 5008, 5011], sample: sample(181, 0.552), source: 'stats' },
+        { primaryStyleId: 8100, subStyleId: 8200, perks: [8112, 8139, 8137, 8106, 8226, 8210, 5008, 5008, 5011], sample: sample(18120, 0.552), source: 'opgg' },
         { primaryStyleId: 8200, subStyleId: 8100, perks: [8229, 8226, 8210, 8237, 8139, 8106, 5008, 5008, 5011], sample: sample(96, 0.531), source: 'stats' },
         { primaryStyleId: 8200, subStyleId: 8300, perks: [8229, 8224, 8233, 8237, 8345, 8347, 5008, 5008, 5011], sample: null, source: 'riot' },
       ],
       core: [{ items: [6655, 4645, 3089], sample: sample(88, 0.58) }, { items: [6655, 3157, 3089], sample: sample(61, 0.55) }, { items: [4645, 6655, 3135], sample: sample(29, 0.52) }],
       boots: [{ items: [3020], sample: sample(201, 0.55) }], starting: [{ items: [1052, 2003, 2003], sample: sample(140, 0.54) }], situational: [],
     },
-    applied: { runes: true, spells: true, items: false }, libraryId: 'b1', verified: true,
-    note: 'build salva para este confronto (3V 1D)',
+    applied: { runes: true, spells: true, items: false }, libraryId: null, verified: false,
+    note: 'OP.GG: 37.021 partidas',
   };
   const library = [
     { id: 'b1', championId: 103, champion: 'Ahri', group: 'mayhem', position: null, opponentId: null, opponent: null, enemyIds: [238, 99, 86, 222, 267], enemies: ['Zed', 'Lux', 'Garen', 'Jinx', 'Nami'], plan, source: 'luna', note: 'Contra duas ameaças de burst, Zhonya cedo e Chama Sombria primeiro: u.gg e lolalytics concordam no núcleo Luden → Chama Sombria.', patch: '16.20', createdAt: Date.now() - 3 * 86400000, lastUsedAt: Date.now() - 3600000, uses: 4, wins: 3, losses: 1, favorite: true },
@@ -131,7 +139,7 @@
       const rate = 0.57 - rank * 0.0045;
       return { championId: champion.id, position, sample: sample(40 + ((rank * 37) % 160), rate), pickRate: 0.02 + ((rank * 7) % 13) / 100, banRate: rank % 5 === 0 ? 0.08 : 0.01, tier: tiersOrder[Math.min(tiersOrder.length - 1, Math.floor(rank / pool.length * tiersOrder.length))] };
     });
-    return { group, position, patch: '16.20', games: 2140, minGames: 14, entries };
+    return { group, position, patch: '16.20', games: 2140, minGames: 14, entries, source: group === 'arena' ? 'local' : 'opgg', note: group === 'mayhem' ? 'O OP.GG não tem o ARAM: Desordem: estes são os tiers do ARAM.' : null };
   };
   const match = (gameId, championId, win, minutes, extra = {}) => ({
     gameId, queueId: 2400, group: 'mayhem', queueName: 'ARAM: Desordem', at: Date.now() - gameId * 3_000_000, duration: minutes * 60, win, remake: false,
@@ -173,7 +181,7 @@
     riot: suggestion.alternatives.runes.filter(option => option.source === 'riot'),
     counters: [[238, 40, 0.45], [86, 33, 0.47], [222, 29, 0.49], [267, 31, 0.53], [99, 26, 0.56], [201, 21, 0.58]].map(([championId, games, rate]) => ({ championId, sample: sample(games, rate) })),
     synergies: [[201, 30, 0.6], [12, 22, 0.58], [89, 19, 0.57]].map(([championId, games, rate]) => ({ championId, sample: sample(games, rate) })),
-    personal: { games: 14, wins: 9, kda: 3.4, csPerMin: 4.1 }, library: library.filter(build => build.championId === id), patch: '16.20',
+    personal: { games: 14, wins: 9, kda: 3.4, csPerMin: 4.1 }, library: library.filter(build => build.championId === id), patch: '16.20', source: 'opgg',
   });
 
   // ---------- state ----------
@@ -245,7 +253,13 @@
     queueing: { client: 'queueing', phase: 'Matchmaking', search: { timeInQueue: 83, estimatedTime: 120 } },
     'ready-check': { client: 'ready-check', phase: 'ReadyCheck', readyCheck: { response: 'none', timer: 4 } },
     'champ-select': { client: 'champ-select', phase: 'ChampSelect', champSelect: pick, messages: chat, suggestion, scouting },
-    busy: { client: 'champ-select', phase: 'ChampSelect', champSelect: { ...pick, complete: false }, messages: chat.slice(0, 4), busy: true, suggestion: { ...suggestion, verified: false, sources: { ...suggestion.sources, items: 'stats' } }, scouting },
+    'champ-select-rift': {
+      client: 'champ-select', phase: 'ChampSelect', game: { gameId: 778, queueId: 420, queueName: 'Ranqueada Solo/Duo', mapId: 11, gameMode: 'CLASSIC' }, suggestion: null, messages: [],
+      champSelect: { ...pick, champion: null, championId: null, locked: false, complete: false, sessionKey: '778', position: 'Meio', positionKey: 'MIDDLE', bench: [], bans: [86, 157], timerPhase: 'BAN_PICK', timeLeft: 24,
+        myTeam: pick.myTeam.map((slot, index) => ({ ...slot, championId: slot.isMe ? null : slot.championId, champion: slot.isMe ? null : slot.champion, position: ['MIDDLE', 'UTILITY', 'BOTTOM', 'TOP', 'JUNGLE'][index] })),
+        theirTeam: [{ cellId: 6, championId: 238, champion: 'Zed', position: null, isMe: false, puuid: null, name: null, spells: null }] },
+    },
+    busy: { client: 'champ-select', phase: 'ChampSelect', champSelect: { ...pick, complete: false }, messages: chat.slice(0, 4), busy: true, suggestion, scouting },
     'in-game': { client: 'in-game', phase: 'InProgress', messages: chat, liveTips, live, suggestion, scouting: matchScouting, gameWindowMode: 'borderless' },
     'post-game': { client: 'connected', phase: 'EndOfGame', messages: chat, lastGameId: 1 },
     error: { error: 'Cliente do LoL recusou a operação (400): a fila exige escolher posições antes de buscar.' },
@@ -297,6 +311,12 @@
     getChampions: group => delay(champions.map((champion, rank) => ({ ...champion, sample: sample(30 + ((rank * 41) % 200), 0.56 - rank * 0.004), pickRate: 0.03, tier: tiersOrder[Math.floor(rank / champions.length * tiersOrder.length)], positions: group === 'ranked' ? ['MIDDLE'] : [] }))),
     getChampion: id => delay(championDetail(id)),
     getTierList: (group, position) => delay(tierList(group, position)),
+    getPickSuggestions: () => delay(state.game?.mapId === 11 && state.champSelect && !state.champSelect.locked ? { key: 'mock', position: 'MIDDLE', opponentId: 238, source: 'opgg', note: null, picks: [
+      { championId: 103, position: 'MIDDLE', tier: 'S', sample: sample(97957, 0.512), score: 60, reasons: ['Tier S no Meio (OP.GG, 51%)', 'Você: 64% em 14 jogos'] },
+      { championId: 1, position: 'MIDDLE', tier: 'S+', sample: sample(40211, 0.53), score: 58, reasons: ['Tier S+ no Meio (OP.GG, 53%)', 'Bom contra Zed: 56% em 1.204 jogos'] },
+      { championId: 99, position: 'MIDDLE', tier: 'A', sample: sample(51000, 0.5), score: 41, reasons: ['Tier A no Meio (OP.GG, 50%)', 'Bom contra Zed: 54% em 860 jogos'] },
+      { championId: 45, position: 'MIDDLE', tier: 'A', sample: sample(30500, 0.51), score: 35, reasons: ['Tier A no Meio (OP.GG, 51%)'] },
+    ] } : null),
     getAugments: group => delay(augmentList(group)),
     getLibrary: () => delay(library),
     deleteSavedBuild: () => Promise.resolve(),

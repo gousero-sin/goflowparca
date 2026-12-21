@@ -1,9 +1,10 @@
-import type { BuildPlan, BuildSuggestion, ChampSelectInfo, GameInfo, Position, QueueGroup } from '../../shared/contracts';
+import type { BuildSuggestion, ChampSelectInfo, GameInfo, Position, QueueGroup } from '../../shared/contracts';
 import { buildPool, hasPositions } from '../../shared/queues';
 import type { GameData } from '../data/game-data';
 import type { Players } from '../lcu/players';
 import { minGamesFor, type StatsIndex } from '../stats/aggregate';
 import type { BuildLibrary } from './library';
+import type { OpggClient } from './opgg';
 import { composeSuggestion, contextFromPick, describeSuggestion, Names, withCore, withRunes, type SuggestContext } from './suggest';
 
 type Deps = {
@@ -11,9 +12,14 @@ type Deps = {
   data: GameData;
   players: Pick<Players, 'recommended'>;
   library: BuildLibrary;
+  /** OP.GG's builds; without it, local statistics and Riot's pages only. */
+  opgg?: Pick<OpggClient, 'build'>;
 };
 
-/** Builds for champion select and the champion pages, with the library of verified matchups. */
+/**
+ * Builds for champion select and the champion pages: OP.GG first, local statistics and Riot's pages
+ * where OP.GG has nothing. The assistant does not choose builds; it only gives tips.
+ */
 export class BuildAdvisor {
   constructor(private readonly deps: Deps) {}
 
@@ -36,7 +42,7 @@ export class BuildAdvisor {
       position: hasPositions(group) ? position : null, mapId: group === 'aram' || group === 'mayhem' ? 12 : group === 'arena' ? 30 : 11,
       opponentId: null, opponent: null, enemyIds: [], enemies: [],
     };
-    return this.compose(context, context.mapId, false);
+    return this.compose(context, context.mapId);
   }
 
   describe(suggestion: BuildSuggestion): string { return describeSuggestion(suggestion); }
@@ -55,16 +61,6 @@ export class BuildAdvisor {
     return withCore(suggestion, option, new Names(data));
   }
 
-  /** Saves the build the assistant verified for this lineup; returns the saved build's id. */
-  async save(suggestion: BuildSuggestion, plan: BuildPlan, note: string | null): Promise<string | null> {
-    const saved = await this.deps.library.save({
-      championId: suggestion.championId, champion: suggestion.champion, group: suggestion.group, position: suggestion.position,
-      opponentId: suggestion.opponentId, opponent: suggestion.opponent, enemyIds: suggestion.enemyIds, enemies: suggestion.enemies,
-      plan, source: 'luna', note, patch: suggestion.patch,
-    }, id => this.deps.data.championRoles(id));
-    return saved.id;
-  }
-
   async recordOutcome(id: string, win: boolean): Promise<void> {
     await this.deps.library.recordOutcome(id, win).catch(() => undefined);
   }
@@ -73,17 +69,19 @@ export class BuildAdvisor {
     await this.deps.library.markUsed(id).catch(() => undefined);
   }
 
-  private async compose(context: SuggestContext, mapId: number | null, useLibrary = true): Promise<BuildSuggestion | null> {
+  private async compose(context: SuggestContext, mapId: number | null): Promise<BuildSuggestion | null> {
     const data = await this.deps.data.load();
     if (!data) return null;
     const index = this.deps.index();
     const pool = buildPool(context.group);
     const total = index.games(pool).length;
-    const [items, riot, library] = await Promise.all([
+    const alias = data.champions.find(champion => champion.id === context.championId)?.alias ?? null;
+    const [items, riot, opgg] = await Promise.all([
       this.deps.data.items(),
       this.deps.players.recommended(context.championId, context.position, mapId).catch(() => []),
-      useLibrary ? this.deps.library.match({ ...context }, id => this.deps.data.championRoles(id)) : Promise.resolve(null),
+      alias && this.deps.opgg ? this.deps.opgg.build(alias, context.group, context.position).catch(() => null) : Promise.resolve(null),
     ]);
-    return composeSuggestion(context, { index, data, items, riot, library, minGames: Math.min(10, minGamesFor(total) + 2) });
+    // Saved builds came from the assistant: they stay in the library to apply by hand, not in the suggestion.
+    return composeSuggestion(context, { index, data, items, riot, library: null, opgg, minGames: Math.min(10, minGamesFor(total) + 2) });
   }
 }

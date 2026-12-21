@@ -1,0 +1,254 @@
+/* LeagueParça on the GoFlowOS (goflow-core 2.3.1): its components, liquid glass and motion, with the app's own palette.
+   The GoFlowOS colours (jade, porcelain, ink) are replaced here by a deep purple: every --nc-* and --goflow-* token it
+   reads is set below, and the few colours it hardcodes are overridden. Shared by the app and the in-game overlays.
+   Load after goflow-core/styles.css. Inter Tight is the GoFlowOS 2.0 font, kept as a file. */
+
+@font-face {
+  font-family: 'Inter Tight';
+  src: url(../../assets/fonts/InterTight-Variable.ttf) format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  /* Depth: the abyss behind everything, the window chrome, and opaque surfaces for menus. */
+  --bg: #0A0613;
+  --bg-2: #0E0819;
+  --chrome: #120A22;
+  --solid-1: #170E2B;
+  --solid-2: #1E1338;
+  --solid-3: #2A1C4B;
+  /* Glass: translucent fills over the backdrop, lighter as they come closer. */
+  --glass-1: rgba(30, 19, 56, .5);
+  --glass-2: rgba(44, 29, 80, .5);
+  --glass-3: rgba(66, 46, 112, .52);
+  --inset: rgba(12, 7, 24, .34);
+  --hover: rgba(150, 118, 240, .16);
+  --line: rgba(196, 174, 255, .11);
+  --line-strong: rgba(196, 174, 255, .22);
+  --sheen: rgba(255, 255, 255, .09);
+  --blur: 22px;
+  --glass-filter: blur(var(--blur)) saturate(150%);
+
+  --text: #F3EEFC;
+  --text-2: #BFB3DA;
+  --text-3: #9286B2;
+
+  /* The accent is violet; gold, turquoise and red only carry meaning (tiers and gold, wins, losses). */
+  --accent: #B79BFF;
+  --accent-2: #8D63FF;
+  --accent-3: #D8C7FF;
+  --accent-soft: rgba(160, 125, 255, .17);
+  --accent-line: rgba(183, 155, 255, .5);
+  --accent-glow: rgba(141, 99, 255, .42);
+  --on-accent: #150A33;
+  --gold: #F5B83D;
+  --gold-2: #E0962A;
+  --gold-soft: rgba(245, 184, 61, .14);
+  --turq: #3FE0CF;
+  --turq-soft: rgba(63, 224, 207, .13);
+  --red: #FF5F7E;
+  --red-soft: rgba(255, 95, 126, .15);
+  --blue: #6FA8FF;
+  --blue-soft: rgba(111, 168, 255, .15);
+  --purple: #C59BFF;
+  --pink: #FF5FA8;
+
+  --perf-pos3: #3FE0CF; --perf-pos2: #7FDDD6; --perf-pos1: #A6D8DC; --perf-neutral: #CBC6DE; --perf-neg1: #DDB2C4; --perf-neg2: #EE8198; --perf-neg3: #FF5F7E;
+  --tier-splus: #FFC255; --tier-s: #F5B83D; --tier-a: #3FE0CF; --tier-b: #98B4FF; --tier-c: #BDB4D6; --tier-d: #5F5580;
+  --rank-iron: #A99AA4; --rank-bronze: #C27F5C; --rank-silver: #A9C4D2; --rank-gold: #F1AC55; --rank-platinum: #2CC7F5;
+  --rank-emerald: #5EDB54; --rank-diamond: #A377FF; --rank-master: #C56BF2; --rank-grandmaster: #F2607A; --rank-challenger: #F6CC7C;
+
+  --radius: 18px;
+  --radius-md: 11px;
+  --radius-sm: 7px;
+  --shadow: 0 22px 54px -28px rgba(0, 0, 0, .85);
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --font: 'Inter Tight', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+
+  /* Names the pages still use inline. */
+  --bg-elev: var(--chrome);
+  --card: var(--glass-1);
+  --card-2: var(--glass-2);
+  --card-3: var(--glass-3);
+
+  color-scheme: dark;
+}
+
+/* The second theme: the same glass, pulled towards indigo. */
+:root[data-theme='blue'] {
+  --bg: #06081A;
+  --bg-2: #090C22;
+  --chrome: #0C1030;
+  --solid-1: #10153A;
+  --solid-2: #161C49;
+  --solid-3: #1F2760;
+  --glass-1: rgba(20, 26, 72, .5);
+  --glass-2: rgba(30, 38, 98, .5);
+  --glass-3: rgba(46, 56, 132, .52);
+  --inset: rgba(6, 9, 30, .36);
+  --hover: rgba(120, 136, 250, .17);
+  --line: rgba(170, 184, 255, .12);
+  --line-strong: rgba(170, 184, 255, .24);
+  --text-2: #B4BBDF;
+  --text-3: #868EBA;
+  --accent: #A3B0FF;
+  --accent-2: #6F7BFF;
+  --accent-3: #CDD4FF;
+  --accent-soft: rgba(128, 142, 255, .18);
+  --accent-line: rgba(163, 176, 255, .5);
+  --accent-glow: rgba(111, 123, 255, .42);
+  --on-accent: #0A0E38;
+}
+
+/* ---------- GoFlowOS tokens ---------- */
+:root, :root [data-nc-theme] {
+  --nc-paper: var(--on-accent);
+  --nc-surface: var(--solid-2);
+  --nc-glass: var(--glass-1);
+  --nc-ink: var(--text);
+  --nc-muted: var(--text-2);
+  --nc-jade: var(--accent);
+  --nc-jade-soft: var(--accent-soft);
+  --nc-border: var(--line-strong);
+  --nc-vermilion: var(--red);
+  --nc-vermilion-soft: var(--red-soft);
+  --nc-gold: var(--gold);
+  --nc-shadow: var(--shadow);
+  --nc-highlight: var(--sheen);
+  --nc-radius: var(--radius);
+  --nc-font: var(--font);
+  --nc-font-display: var(--font);
+  --goflow-surface-bg: var(--solid-1);
+  --goflow-surface-text: var(--text);
+  --goflow-glass-bg: var(--glass-1);
+  --goflow-glass-border: var(--line-strong);
+  --goflow-glass-smoke: rgba(10, 6, 19, .12);
+  --goflow-liquid-refract-strong: rgba(214, 196, 255, .14);
+  --goflow-liquid-refract-soft: rgba(183, 155, 255, .04);
+  --goflow-loader-cyan: var(--accent);
+  --goflow-loader-green: var(--accent-3);
+  --goflow-loader-aura-high: rgba(141, 99, 255, .3);
+  --goflow-loader-aura-low: rgba(216, 199, 255, .16);
+  --gf-motion-fast: .14s;
+  --gf-motion-enter: .24s;
+  --gf-motion-layout: .3s;
+  --gf-motion-ease: var(--ease);
+  color-scheme: dark;
+}
+
+/* ---------- NCButton ---------- */
+.nc-button {
+  min-height: 34px; padding: 0 14px; gap: 7px; border-radius: var(--radius-md); font-size: 13px; font-weight: 650; letter-spacing: 0; line-height: 1.2; white-space: nowrap;
+  background: linear-gradient(180deg, var(--accent-3), var(--accent) 55%, var(--accent-2) 140%); color: var(--on-accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 8px 22px -12px var(--accent-glow);
+}
+.nc-button:hover:not(:disabled) { transform: none; filter: brightness(1.08); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 10px 26px -10px var(--accent-glow); }
+.nc-button--secondary { background: linear-gradient(180deg, var(--sheen), transparent 70%), var(--glass-3); color: var(--text); border-color: var(--line-strong); box-shadow: inset 0 1px 0 var(--sheen); }
+.nc-button--secondary:hover:not(:disabled) { filter: none; border-color: var(--accent-line); background: linear-gradient(180deg, var(--sheen), transparent 70%), var(--hover); box-shadow: inset 0 1px 0 var(--sheen); }
+.nc-button--ghost { background: transparent; color: var(--text-2); box-shadow: none; }
+.nc-button--ghost:hover:not(:disabled) { filter: none; background: var(--hover); color: var(--text); box-shadow: none; }
+.nc-button--vermilion { background: var(--red-soft); color: #FFB7C5; border-color: rgba(255, 95, 126, .42); box-shadow: inset 0 1px 0 var(--sheen); }
+.nc-button--vermilion:hover:not(:disabled) { filter: none; background: rgba(255, 95, 126, .26); border-color: var(--red); box-shadow: inset 0 1px 0 var(--sheen); }
+.nc-button--sm { min-height: 28px; padding: 0 10px; border-radius: 9px; font-size: 12px; }
+.nc-button--lg { min-height: 46px; padding: 0 22px; border-radius: 13px; font-size: 15px; }
+.nc-button-icon svg { width: auto; height: auto; }
+.nc-button:disabled, .nc-switch:disabled, .nc-tab:disabled { opacity: .45; }
+.nc-button:focus-visible, .nc-input:focus-visible, .nc-switch:focus-visible, .nc-tab:focus-visible, .nc-tab-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- NCBadge ---------- */
+.nc-badge { gap: 5px; height: 20px; padding: 0 8px; border-radius: 6px; border-color: transparent; font-size: 11px; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
+.nc-badge--neutral { background: rgba(196, 174, 255, .12); color: var(--text-2); }
+
+/* ---------- NCCard ---------- */
+.nc-card { padding: 0; border-color: var(--line); }
+.nc-card--glass {
+  background: linear-gradient(140deg, var(--sheen), transparent 42%), var(--glass-1);
+  -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
+  box-shadow: inset 0 1px 0 var(--sheen), inset 0 -1px 0 rgba(0, 0, 0, .22), var(--shadow);
+}
+
+/* ---------- NCInput ---------- */
+.nc-field { gap: 6px; }
+.nc-input { min-height: 34px; padding: 0 11px; border-radius: var(--radius-md); background: var(--inset); border-color: var(--line-strong); font-size: 13px; outline: none; }
+.nc-input::placeholder { color: var(--text-3); opacity: 1; }
+.nc-input:hover { border-color: var(--accent-line); }
+.nc-input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* ---------- NCSwitch ---------- */
+.nc-switch-field { gap: 14px; }
+.nc-switch-copy { gap: 2px; }
+.nc-switch-copy label { font-size: 13px; font-weight: 650; }
+.nc-switch-copy > span { font-size: 12px; line-height: 1.4; }
+.nc-switch { width: 38px; height: 22px; padding: 3px; background: rgba(196, 174, 255, .16); border-color: var(--line-strong); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .4); }
+.nc-switch > span { width: 14px; height: 14px; background: #E9E1FB; box-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+.nc-switch[aria-checked='true'] { background: linear-gradient(180deg, var(--accent), var(--accent-2)); border-color: var(--accent-line); box-shadow: 0 0 14px -2px var(--accent-glow); }
+.nc-switch[aria-checked='true'] > span { transform: translate(16px); background: #fff; }
+
+/* ---------- NCTabs ---------- */
+.nc-tab-list { gap: 2px; padding: 3px; border-radius: 12px; background: var(--inset); border-color: var(--line); scrollbar-width: none; }
+.nc-tab-list::-webkit-scrollbar { display: none; }
+.nc-tab { display: flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 9px; color: var(--text-2); font-size: 13px; font-weight: 650; white-space: nowrap; }
+.nc-tab:hover:not(:disabled) { color: var(--text); }
+.nc-tab[aria-selected='true'], .nc-tab[aria-pressed='true'] {
+  color: var(--text); background: linear-gradient(180deg, var(--sheen), transparent 80%), var(--glass-3);
+  box-shadow: inset 0 0 0 1px var(--line-strong), inset 0 1px 0 var(--sheen), 0 6px 16px -10px var(--accent-glow);
+}
+.nc-tab-panel { padding-top: 14px; outline: none; }
+
+/* ---------- NCProgress ---------- */
+.nc-progress { gap: 6px; }
+.nc-progress-caption { color: var(--text-2); font-size: 12px; }
+.nc-progress-track { height: 6px; border-radius: 6px; background: rgba(196, 174, 255, .12); }
+.nc-progress-track > span { background: linear-gradient(90deg, var(--accent-2), var(--accent-3)); box-shadow: 0 0 12px var(--accent-glow); transition: width 1s linear; }
+
+/* ---------- NCLiquidGlass ---------- */
+.nc-liquid-glass, :root [data-nc-theme] .nc-liquid-glass, :root[data-theme] .nc-liquid-glass {
+  --nc-glass-radius: var(--radius); --nc-glass-fill: var(--glass-2);
+  color: var(--text); border-color: rgba(214, 196, 255, .2);
+  box-shadow: 0 26px 60px -30px rgba(0, 0, 0, .9), 0 8px 22px -16px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -1px 0 rgba(0, 0, 0, .26);
+  -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
+}
+.nc-liquid-glass__optics { background: linear-gradient(125deg, rgba(232, 220, 255, .13), transparent 38%, rgba(141, 99, 255, .07) 72%, rgba(232, 220, 255, .08)); }
+.nc-liquid-glass__edge { background: linear-gradient(138deg, rgba(240, 232, 255, .75), rgba(190, 165, 255, .14) 28%, rgba(141, 99, 255, .04) 50%, rgba(214, 196, 255, .4) 83%, rgba(240, 232, 255, .3)) border-box; }
+.nc-liquid-glass__light, :root [data-nc-theme] .nc-liquid-glass__light, :root[data-theme] .nc-liquid-glass__light { background: radial-gradient(ellipse at 32% 28%, rgba(206, 184, 255, .26), transparent 57%); }
+.nc-liquid-glass__caustic { box-shadow: inset 1px 1px 1px rgba(255, 255, 255, .1), inset -1px -1px 2px rgba(190, 165, 255, .1); background: radial-gradient(ellipse at 82% 120%, rgba(141, 99, 255, .2), transparent 54%); }
+.nc-liquid-glass[data-glass='opaque'] { background: var(--solid-2); }
+
+/* ---------- skeletons, loaders, notifications ---------- */
+.goflow-skeleton { border-radius: 10px; background: linear-gradient(110deg, transparent 8%, rgba(214, 196, 255, .12) 18%, transparent 33%), rgba(196, 174, 255, .07); background-size: 200% 100%; border-color: var(--line); }
+/* The Hydro components colour themselves from the GoFlowOS palette in inline styles: these put ours back. */
+.goflow-hydro-vortex { gap: 6px; }
+.goflow-hydro-vortex-layer { border-width: 2px !important; border-color: rgba(196, 174, 255, .3) !important; }
+.goflow-hydro-vortex-layer-b { border-color: var(--accent-3) !important; border-top-color: transparent !important; }
+.goflow-hydro-vortex-layer-c { border-color: var(--accent) !important; }
+.goflow-hydro-vortex-core { background: var(--accent-3) !important; box-shadow: 0 0 10px var(--accent-glow); }
+.goflow-hydro-notification {
+  align-items: flex-start; border-radius: 14px; background: linear-gradient(140deg, var(--sheen), transparent 45%), rgba(52, 20, 44, .72) !important;
+  -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow) !important;
+}
+.goflow-hydro-notification-text { color: var(--text) !important; font-size: 13px; overflow-wrap: anywhere; }
+.goflow-boot-logo-svg { color: var(--accent-3); filter: drop-shadow(0 0 14px var(--accent-glow)); }
+.goflow-boot-sequence-core {
+  border-color: rgba(214, 196, 255, .24);
+  background: linear-gradient(152deg, rgba(214, 196, 255, .18), rgba(214, 196, 255, .04) 32%, rgba(14, 8, 25, .6)), rgba(18, 10, 34, .66);
+  box-shadow: inset 0 1px 0 rgba(232, 220, 255, .2), inset 0 -1px 0 rgba(10, 6, 19, .6), 0 24px 60px -24px var(--accent-glow);
+}
+.goflow-boot-sequence-core::before { border-color: rgba(214, 196, 255, .16); background: linear-gradient(148deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .05) 28%, rgba(141, 99, 255, .02) 52%, rgba(14, 8, 25, .34)), radial-gradient(95% 78% at 26% 22%, rgba(214, 196, 255, .3) 0%, rgba(214, 196, 255, .08) 34%, transparent 74%); }
+.goflow-boot-sequence-core::after { background: conic-gradient(from 18deg, rgba(214, 196, 255, .14) 0deg, transparent 58deg, rgba(141, 99, 255, .2) 104deg, transparent 188deg, rgba(240, 232, 255, .2) 244deg, transparent 328deg, rgba(214, 196, 255, .14) 360deg); }
+.goflow-boot-sequence-halo { background: radial-gradient(70% 66% at 28% 28%, rgba(141, 99, 255, .4) 0%, rgba(141, 99, 255, .1) 58%, transparent 100%), radial-gradient(74% 70% at 72% 72%, rgba(214, 150, 255, .26) 0%, transparent 72%); }
+
+/* ---------- WaveBar ---------- */
+.goflow-wave-bar { gap: 2px; padding: 0; border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.goflow-wave-bar-item { gap: 7px; padding: 0 12px; border-radius: 10px; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; }
+.goflow-wave-bar-item:hover { background: var(--hover); color: var(--text); }
+.goflow-wave-bar-item--active { background: linear-gradient(180deg, var(--sheen), transparent 80%), var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.goflow-wave-bar-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.goflow-wave-bar-indicator { bottom: 0; width: 22px; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.goflow-wave-bar-icon { position: relative; color: var(--text-3); }
+.goflow-wave-bar-item--active .goflow-wave-bar-icon { color: var(--accent); }
+
+/* The GoFlowOS waits for the system's "less transparency" setting; without blur the glass turns opaque. */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass-1: var(--solid-1); --glass-2: var(--solid-2); --glass-3: var(--solid-3); --blur: 0px; }
+}

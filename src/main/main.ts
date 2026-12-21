@@ -9,22 +9,26 @@ import { CodexRpc } from './codex/rpc';
 import { captureSelectedWindow, findGameWindow, listLeagueWindows } from './capture';
 import { clientChanges } from './client-changes';
 import { BuildAdvisor } from './builds/advisor';
+import { OpggClient } from './builds/opgg';
 import { BuildLibrary } from './builds/library';
 import { DataService } from './data-service';
 import { AssetCache, assetPathOf, assetScheme, contentType } from './data/assets';
 import { GameData } from './data/game-data';
-import { BuildImporter } from './lcu/build-importer';
+import { BuildImporter, normalize } from './lcu/build-importer';
 import { ClientDetailsReader } from './lcu/client-details';
 import { MatchHistory } from './lcu/match-history';
 import { Players } from './lcu/players';
 import { PostGameReader, postGameText } from './lcu/post-game';
 import { LcuTransport } from './lcu/transport';
 import { readGameRect, readWindowMode } from './live/game-display';
+import { AugmentWatch } from './live/augment-watch';
 import { GameKeys, type GameKey } from './live/game-keys';
 import type { ItemBook } from './live/live-coach';
 import { readLiveGame } from './live/live-game';
 import { LiveSession } from './live/live-session';
+import { OfferWindow } from './live/offer-window';
 import { OverlayWindow } from './live/overlay-window';
+import { ScreenReader } from './live/screen-reader';
 import { gameflowSlots, scoutReport, type ScoutSlot } from './live/scouting';
 import { StatsCollector } from './stats/collector';
 import { StatsStore } from './stats/store';
@@ -97,8 +101,22 @@ const postGameStats = async (gameId: number) => {
 };
 const queueName = (queueId: number) => workflow.peek().queues.find(queue => queue.id === queueId)?.name ?? null;
 let data: DataService;
-const advisor = new BuildAdvisor({ index: () => data.statsIndex(), data: gameData, players, library });
-data = new DataService({ store, data: gameData, players, history, library, advisor, queueName });
+// OP.GG's ARAM tiers take one request per champion: kept on disk between runs.
+const opggAramFile = userFile('opgg-aram.json');
+const opgg = new OpggClient({ store: { read: () => readFile(opggAramFile, 'utf8').catch(() => null), write: text => writeFile(opggAramFile, text, 'utf8') } });
+const advisor = new BuildAdvisor({ index: () => data.statsIndex(), data: gameData, players, library, opgg });
+data = new DataService({
+  store, data: gameData, players, history, library, advisor, queueName, opgg,
+  pickable: async () => {
+    const ids = await lcu.request('GET', '/lol-champ-select/v1/pickable-champion-ids');
+    return Array.isArray(ids) ? ids.filter((id): id is number => Number.isSafeInteger(id) && id > 0) : null;
+  },
+});
+// ARAM's tiers take a request per champion (~15 s the first time): fetched in the background, so the
+// tier list and the bench swap are ready when needed. Kept on disk; a no-op while it is fresh or the client is closed.
+const prefetchAram = () => void data.tierList('aram', null).catch(() => undefined);
+setTimeout(prefetchAram, 20_000).unref();
+setInterval(prefetchAram, 3 * 60 * 60_000).unref();
 const collector = new StatsCollector({
   history, store,
   myPuuid: async () => (await players.me().catch(() => null))?.puuid ?? null,
@@ -128,7 +146,6 @@ const workflow = new AppWorkflow(controller, getAssistant, captureSelectedWindow
     describe: suggestion => advisor.describe(suggestion),
     withRunes: (suggestion, index) => advisor.withRunes(suggestion, index),
     withCore: (suggestion, index) => advisor.withCore(suggestion, index),
-    save: (suggestion, plan, note) => advisor.save(suggestion, plan, note),
     recordOutcome: (id, win) => advisor.recordOutcome(id, win),
     markUsed: id => advisor.markUsed(id),
   },
@@ -155,6 +172,16 @@ const overlay = new OverlayWindow(__dirname, gameArea);
 const live = new LiveSession({
   settings: () => workflow.peek().settings,
   gamePlan: () => workflow.currentGamePlan(),
+  loadBuild: async champion => {
+    const loaded = await gameData.load();
+    const id = loaded?.champions.find(item => normalize(item.name) === normalize(champion) || normalize(item.alias) === normalize(champion))?.id;
+    if (!id) return false;
+    const { group, position } = currentGroup();
+    const suggestion = await advisor.forChampion(id, group, position);
+    if (!suggestion?.plan.items && !suggestion?.plan.skills) return false;
+    workflow.setGamePlan(suggestion.plan);
+    return true;
+  },
   livePlan: plan => builds.livePlan(plan),
   askLive: (prompt, sourceId) => workflow.askLive(prompt, sourceId),
   findGameWindow: () => findGameWindow(),
@@ -168,7 +195,44 @@ const live = new LiveSession({
   setView: view => workflow.setLive(view),
   scouting: () => scouting,
   championName: id => gameData.championName(id),
+  readsAugments: () => eyes.available,
 });
+
+// ARAM: Desordem: the augment cards are read off the game window (Windows' text recognition, in a
+// helper next to main.cjs) and rated as they appear; their tiers show right above the cards.
+const helperPath = (name: string) => (app.isPackaged ? path.join(process.resourcesPath, name) : path.join(__dirname, name));
+const eyes = new ScreenReader(helperPath('parca-eyes.exe'));
+const offerMarks = new OfferWindow(__dirname, gameArea);
+let offerCount = 0;
+const augmentWatch = new AugmentWatch({
+  scan: band => eyes.scan(band),
+  catalog: () => data.augmentCatalog(),
+  champion: () => {
+    const name = workflow.myChampion();
+    const champion = name ? gameData.current()?.champions.find(item => normalize(item.name) === normalize(name) || normalize(item.alias) === normalize(name)) : null;
+    return champion ? { id: champion.id, name: champion.name } : null;
+  },
+  evidence: championId => data.augmentEvidence(championId),
+  show: (offer, text) => {
+    overlay.dismiss('augment'); // A rerolled card: the new rating replaces the old one.
+    const tip: LiveTip = { id: `augment-offer-${offerCount++}`, kind: 'augment', title: 'Aprimoramento', text, time: live.clock, offer };
+    workflow.addLiveTip(tip);
+    void deliverTip(tip).then(() => {
+      const state = workflow.peek();
+      if (state.client === 'in-game' && tipChannels(state.gameWindowMode, state.settings.overlayVoice).window) offerMarks.show(offer);
+    });
+  },
+  clear: () => { overlay.dismiss('augment'); offerMarks.hide(); },
+  log: line => liveLog(line),
+});
+let augmentTimer: NodeJS.Timeout | null = null;
+/** About once a second during a match of ARAM: Desordem: are the augment cards on screen? */
+function watchAugments(): void {
+  const state = workflow.peek();
+  if (state.client !== 'in-game' || !state.settings.overlayEnabled || !state.settings.readAugments || !eyes.available) return;
+  if (queueGroup(state.game?.queueId, state.game?.gameMode) !== 'mayhem' && live.mode !== 'KIWI') return;
+  void augmentWatch.tick().catch(error => liveLog(`erro ao ler aprimoramentos: ${error instanceof Error ? error.message : String(error)}`));
+}
 // Only during a match, so they never take these keys from other programs.
 const hotkeys: Array<{ key: GameKey; keys: string; label: string; action(): void }> = [
   { key: 'P', keys: 'Control+Alt+P', label: 'Ctrl+Alt+P', action: () => toggleStatus() },
@@ -176,7 +240,7 @@ const hotkeys: Array<{ key: GameKey; keys: string; label: string; action(): void
 ];
 // The keyboard helper, next to main.cjs; packaged, in resources/ (outside the asar archive, so it can run).
 const gameKeys = new GameKeys(
-  app.isPackaged ? path.join(process.resourcesPath, 'parca-keys.exe') : path.join(__dirname, 'parca-keys.exe'),
+  helperPath('parca-keys.exe'),
   key => hotkeys.find(hotkey => hotkey.key === key)?.action(),
   () => {
     if (workflow.peek().client !== 'in-game') return;
@@ -310,6 +374,9 @@ function matchStarted(state: AppState): void {
   gameLookup = null;
   void refreshWindowMode().then(() => liveLog(`partida começou · vídeo: ${workflow.peek().gameWindowMode ?? 'desconhecido'} · overlay ${state.settings.overlayEnabled ? 'ligado' : 'desligado'}`));
   if (state.settings.overlayEnabled) void listenKeys();
+  augmentWatch.reset();
+  if (augmentTimer) clearInterval(augmentTimer);
+  augmentTimer = setInterval(watchAugments, 1000);
   void scoutMatch();
 }
 
@@ -334,6 +401,11 @@ function registerShortcuts(): void {
 
 function matchEnded(): void {
   live.reset();
+  if (augmentTimer) clearInterval(augmentTimer);
+  augmentTimer = null;
+  augmentWatch.reset();
+  offerMarks.hide();
+  eyes.stop();
   overlay.hide();
   gameLookup = null;
   statusUntil = 0;
@@ -403,8 +475,8 @@ async function getAssistant(): Promise<Assistant> {
 /** The page's background and the native window buttons, per theme. */
 function windowColors(settings: AppSettings): { background: string; color: string; symbolColor: string } {
   return settings.theme === 'blue'
-    ? { background: '#0B1222', color: '#0F1A2E', symbolColor: '#B9C6DE' }
-    : { background: '#0E1015', color: '#15181E', symbolColor: '#B6BAC5' };
+    ? { background: '#06081A', color: '#0C1030', symbolColor: '#C3C8F0' }
+    : { background: '#0A0613', color: '#120A22', symbolColor: '#CFC3EC' };
 }
 
 function showWindow(): void {
@@ -553,6 +625,7 @@ function bindIpc(): void {
   ipcMain.handle('data:champions', (_event, mode: unknown) => data.champions(group(mode)));
   ipcMain.handle('data:champion', (_event, championId: unknown, mode: unknown, lane: unknown) => data.champion(id(championId), group(mode), position(lane)));
   ipcMain.handle('data:tierlist', (_event, mode: unknown, lane: unknown) => data.tierList(group(mode), position(lane)));
+  ipcMain.handle('data:picks', () => { const state = workflow.peek(); return data.picks(state.champSelect, state.game); });
   ipcMain.handle('data:augments', (_event, mode: unknown, championId: unknown) => data.augments(group(mode), championId == null ? null : id(championId)));
   ipcMain.handle('data:search', (_event, query: unknown) => data.search(typeof query === 'string' ? query : ''));
   ipcMain.handle('library:list', () => library.list());
@@ -617,6 +690,8 @@ app.on('before-quit', () => {
   controller.stop();
   globalShortcut.unregisterAll();
   gameKeys.stop();
+  eyes.stop();
+  offerMarks.destroy();
   overlay.destroy();
   codexProcess?.kill();
 });

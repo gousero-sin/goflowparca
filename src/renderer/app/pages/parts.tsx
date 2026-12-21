@@ -6,7 +6,7 @@ import { groupLabels, positionLabels, statGroups } from '../../../shared/queues'
 import { compact, kdaRatio, kdaText, rankText, timeAgo } from '../../view-model';
 import { AugmentIcon, ChampionIcon, ItemsRow, PerkIcon, SpellIcon } from '../game';
 import { useRouter } from '../router';
-import { Segmented, Tabs } from '../ui';
+import { Badge, Segmented, Tabs } from '../ui';
 
 export function PageHead({ title, description, crumbs, icon, actions, children }: { title?: ReactNode; description?: ReactNode; crumbs?: string[]; icon?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   const { back, canBack } = useRouter();
@@ -34,7 +34,7 @@ export function PageHead({ title, description, crumbs, icon, actions, children }
 }
 
 export function GroupTabs({ value, onChange, groups = statGroups }: { value: QueueGroup; onChange(group: QueueGroup): void; groups?: QueueGroup[] }) {
-  return <Tabs items={groups.map(group => ({ id: group, label: groupLabels[group], badge: group === 'mayhem' ? <span className="badge badge--new">Seu modo</span> : undefined }))} value={value} onChange={onChange} />;
+  return <Tabs items={groups.map(group => ({ id: group, label: groupLabels[group], badge: group === 'mayhem' ? <Badge tone="accent">Seu modo</Badge> : undefined }))} value={value} onChange={onChange} />;
 }
 
 export function PositionPicker({ value, onChange }: { value: Position | null; onChange(position: Position | null): void }) {
@@ -57,7 +57,7 @@ export function RankCards({ ranks }: { ranks: RankEntry[] }) {
   return <div className="ranks">{card('solo', 'Ranqueada Solo/Duo')}{card('flex', 'Ranqueada Flexível')}</div>;
 }
 
-/** A match of a history, Blitz-style: result bar, champion, KDA, CS, build and when. */
+/** A match of a history: result bar, champion, KDA, CS, build and when. */
 export function MatchRow({ match, onOpen }: { match: MatchSummary; onOpen?(): void }) {
   const minutes = Math.max(1, match.duration / 60);
   const result = match.remake ? 'Refeita' : match.win ? 'Vitória' : 'Derrota';

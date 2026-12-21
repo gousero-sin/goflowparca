@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ThemeProvider } from 'goflow-core';
 import type { AppState, GameIndex } from '../../shared/contracts';
 import { api, emptyIndex, errorText, GameIndexContext, readStorage, RunContext, useAppState, writeStorage, type Run } from './api';
 import { Chat, type ChatRequest } from './Chat';
@@ -92,11 +93,15 @@ export function App() {
   const theme = state?.settings.theme ?? 'dark';
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   if (!state) return <div className="window-drag" aria-hidden="true" />;
+  // The GoFlowOS theme in its dark mode; the colours are the app's own (theme.css).
   return (
-    <RunContext.Provider value={run}>
-      {state.settings.introVideo && !introDone
-        ? <IntroGate onDone={() => setIntroDone(true)} />
-        : <Shell state={state} localError={localError} onDismissLocal={() => setLocalError(null)} />}
-    </RunContext.Provider>
+    <ThemeProvider mode="dark">
+      <div className="backdrop" aria-hidden="true" />
+      <RunContext.Provider value={run}>
+        {state.settings.introVideo && !introDone
+          ? <IntroGate onDone={() => setIntroDone(true)} />
+          : <Shell state={state} localError={localError} onDismissLocal={() => setLocalError(null)} />}
+      </RunContext.Provider>
+    </ThemeProvider>
   );
 }

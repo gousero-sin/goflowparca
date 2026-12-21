@@ -1,6 +1,6 @@
 # LeagueParça
 
-Companheiro do League of Legends para Windows, com o visual do app do Blitz e o **Parça** (GPT-6 Luna, pela sua sessão do Codex) dentro. Ele aceita as partidas encontradas e, na hora em que você trava o campeão, monta e importa runas, feitiços e itens com as estatísticas do seu próprio cliente. Quando a escalação fecha, o Parça confere a build pesquisando as fontes atuais na web, e a build verificada fica guardada para o próximo confronto parecido. Durante a partida, avisos flutuantes mostram benchmark, timers e dicas; no fim, a partida vira um relatório com revisão da IA.
+Companheiro do League of Legends para Windows, organizado como o app do Blitz, com visual próprio em vidro roxo sobre o GoFlowOS, e o **Parça** (GPT-6 Luna, pela sua sessão do Codex) dentro. Ele aceita as partidas encontradas e, na hora em que você trava o campeão, importa runas, feitiços, itens e ordem de habilidades do **OP.GG** (com as estatísticas do seu próprio cliente de reserva). A IA não escolhe builds: quando a escalação fecha, o Parça manda dicas para o confronto. Durante a partida, avisos flutuantes mostram benchmark, timers e dicas; no fim, a partida vira um relatório com revisão da IA.
 
 A versão 0.3 nasceu de uma engenharia reversa do Blitz 3.0.10, documentada em [`docs/rea/2026-10-19-blitz-rea.md`](docs/rea/2026-10-19-blitz-rea.md). Ela traz o inventário de funções, o que entrou, o que ficou de fora e por quê. Nada do código, da arte ou das APIs privadas do Blitz é usado: do Blitz vieram as funções, o comportamento e a linguagem visual (layout e paleta), com a identidade do LeagueParça.
 
@@ -42,11 +42,11 @@ Abra o cliente do League. O app tenta encontrar a instalação em `C:\Riot Games
 
 - `state`: `offline`, `home`, `connected`, `queueing`, `ready-check`, `champ-select`, `busy`, `in-game`, `post-game`, `error`.
 - `page`: `home`, `match`, `champions`, `champion`, `tierlist`, `mayhem`, `arena`, `builds`, `profile`, `game`, `overlays`, `settings`.
-- `&theme=blue` mostra o tema Azul e `&intro=on` toca a intro. Já `/overlay.html` mostra os avisos do overlay.
+- `&theme=blue` mostra o tema Índigo e `&intro=on` toca a intro. Já `/overlay.html` mostra os avisos do overlay e `/overlay.html#offer`, as marcas sobre as cartas de aprimoramento (numa janela baixa, como a faixa real).
 
 ## A interface
 
-O visual segue o app do Blitz. O fundo é quase preto, com cartões arredondados. O dourado marca a aba ativa e os tiers S, e a taxa de vitória vai do turquesa (bem acima da média) ao vermelho (bem abaixo). Há dois temas, Escuro e Azul, e a fonte é a Inter Tight. A intro de 5 s do GoFlowOS toca uma vez por execução e pode ser desligada.
+A organização das telas segue o app do Blitz; o visual é próprio. A interface é montada com os componentes do GoFlowOS 2.3.1 (`vendor/goflow-core`: botões, cartões, abas, campos, chaves, vidro líquido, barra de navegação, avisos e movimento), mas com paleta nossa, definida em `src/renderer/theme.css`: roxo escuro e profundo, com superfícies de vidro (translúcidas, com desfoque, bordas e brilhos sutis) sobre um fundo de luzes violeta. O lavanda marca a aba ativa e as ações; o dourado fica para os tiers S e o ouro do jogo, e a taxa de vitória vai do turquesa (bem acima da média) ao vermelho (bem abaixo). Há dois temas, Ametista (padrão) e Índigo, e a fonte é a Inter Tight. Os avisos por cima do jogo usam o mesmo tema, mais opacos para ler sobre a partida. A intro de 5 s do GoFlowOS toca uma vez por execução e pode ser desligada.
 
 **Barra superior.** Ela reúne:
 
@@ -87,39 +87,26 @@ O **Autoaccept vem ligado e fica salvo**. Ele aceita toda partida encontrada, co
 
 ### Na hora do lock
 
-Com **Build na hora do lock** ligada, assim que você trava o campeão (ou troca pelo banco no ARAM), o app monta a build sem esperar a IA. Cada parte vem da primeira fonte que tiver dados:
+Com **Build na hora do lock** ligada, assim que você trava o campeão (ou troca pelo banco no ARAM), o app monta a build sem a IA. Cada parte vem da primeira fonte que tiver dados:
 
-1. **Estatística local** do campeão no modo e na rota:
-   - a página de runas mais vitoriosa por pedra angular;
-   - os feitiços;
-   - o core, as botas e os situacionais, pela ordem dos espaços do inventário final;
-   - no ARAM: Desordem e na Arena, também os aprimoramentos.
-2. **Runas recomendadas da Riot**, as que o próprio cliente sugere para o campeão e a posição. No ARAM: Desordem elas são a fonte das runas, com Flash e Marca.
-3. **Biblioteca de confrontos**: se já existe uma build verificada para um confronto parecido, ela tem prioridade parte por parte.
+1. **OP.GG**, pela API oficial e pública dele (`mcp-api.op.gg`): runas, feitiços, itens iniciais, core, botas, 4º a 6º itens e ordem de habilidades do campeão no modo e na rota. Sem rota informada (escolha às cegas), vale a rota principal do campeão no OP.GG. O ARAM: Desordem não tem página própria lá e usa a build do ARAM. A resposta fica guardada por 6 horas; o pedido desiste depois de 8 s.
+2. **Estatística local** do campeão no modo e na rota, quando o OP.GG não responde ou não tem o modo (Arena): a página de runas mais vitoriosa, os feitiços, o core, as botas e os situacionais. No ARAM: Desordem e na Arena, os aprimoramentos sempre vêm daqui.
+3. **Runas recomendadas da Riot**, as que o próprio cliente sugere para o campeão e a posição.
+4. **Padrão do modo** para os feitiços (Flash e o feitiço comum da rota; Marca no ARAM).
 
-O histórico que o cliente guarda é mais pobre que a API pública da Riot: a linha do tempo não traz compras nem subida de habilidades, e as partidas do ARAM: Desordem vêm sem runas. Por isso os itens iniciais e a ordem de habilidades vêm da biblioteca e da conferência do Parça, e não das estatísticas.
+Os termos do OP.GG permitem só uso pessoal e não comercial, e proíbem raspar o site: o app lê apenas a API oficial, nunca as páginas do op.gg. Distribuir ou vender o app exige autorização do OP.GG por escrito.
 
-A build é importada sozinha, conforme as chaves **Importar runas**, **Importar feitiços** e **Importar itens**: runas primeiro, depois feitiços, depois itens, porque as runas travam quando a partida carrega. O chat registra de onde veio cada parte, por exemplo “Build de Ahri pronta (estatística local + runas da Riot, 312 partidas locais)”. Na página **Partida** você troca a página de runas ou o core por uma alternativa, e ela é importada na hora.
+A build é importada sozinha, conforme as chaves **Importar runas**, **Importar feitiços** e **Importar itens**: runas primeiro, depois feitiços, depois itens, porque as runas travam quando a partida carrega. O chat registra de onde veio cada parte, por exemplo “Build de Ahri pronta (OP.GG, 312 partidas locais) — OP.GG: 97.957 partidas”. Na página **Partida** você troca a página de runas ou o core por uma alternativa (OP.GG, estatística local ou Riot), e ela é importada na hora.
 
-### Conferência pelo Parça
+Se a partida começar sem build (modo de treino, app aberto tarde), o Parça ao vivo busca a do OP.GG para o campeão em jogo.
 
-Com **Conferir com o Parça quando a escalação fechar** ligada, quando todos os campeões estão escolhidos o app manda ao Parça várias coisas juntas:
+### Dicas do Parça
 
-- a build estatística, com as amostras;
-- a escalação lida do cliente e o modo de jogo;
-- um print da janela da seleção, quando possível.
+A IA (Luna) só dá dicas; ela não escolhe nem troca build. Com **Dicas do Parça quando a escalação fechar** ligada, quando todos os campeões estão escolhidos o app manda ao Parça a build em uso, a escalação e um print da seleção, quando possível, e pede até 5 dicas para o confronto. O botão **Dicas do Parça** pede o mesmo a qualquer momento da seleção. Se uma resposta trouxer uma build, ela só aparece no chat, com botões para aplicar à mão; nada é importado sozinho, e a build da partida continua a do OP.GG. Durante a partida, as dicas e os aprimoramentos também não mudam a build.
 
-O Parça **pesquisa na web** a build atual do campeão no modo e no patch (lolalytics, op.gg, u.gg, mobalytics, metasrc, leagueofgraphs, blitz.gg e as notas de patch oficiais) e confere com os números locais. O lolalytics vem primeiro porque, nos testes, foi o site cuja página a busca do Codex conseguiu abrir. Os outros aparecem nos resultados da busca, mas bloqueiam a leitura da página, então o Parça passa para a próxima fonte quando uma falha e nunca desiste depois de uma só. Depois ajusta a build aos aliados e aos inimigos e diz as fontes. A resposta substitui só as partes que mudaram, que são importadas de novo. A build verificada vai para a biblioteca.
+### Biblioteca de builds
 
-O pedido usa raciocínio leve (cerca de 4 s em vez de 20 s), porque as runas só mudam até a partida carregar. Se você trocar de campeão depois da conferência, o app espera o campeão ficar parado por 4 s e confere de novo. Em escolha às cegas os inimigos ficam ocultos até a partida, então a conferência considera só o seu time. O botão **Conferir com o Parça** pede a conferência a qualquer momento da seleção.
-
-A busca na web vale para toda pergunta de build no chat. Ela usa a busca ao vivo do Codex, limitada a esses sites; um Codex que não aceita essa configuração conversa sem ela. Durante a partida o Parça não pesquisa, para a dica chegar em segundos, a não ser que falte a build da partida.
-
-### Biblioteca de confrontos
-
-Toda build verificada pelo Parça fica salva com o confronto. No Summoner's Rift, o confronto é o oponente de rota; no ARAM, no ARAM: Desordem e na Arena, é o perfil de classes do time inimigo (tanques, magos, atiradores…). Com **Reaproveitar confrontos já verificados** ligada, um confronto parecido usa a build salva direto, sem nova consulta.
-
-O resultado de cada partida fica gravado na build usada. Uma build cujas derrotas passam das vitórias por mais de uma deixa de ser reaproveitada. A biblioteca guarda até 400 builds, e as favoritas nunca saem. A página **Builds** e a aba **Builds salvas** de cada campeão mostram tudo, com o resultado de cada uma.
+As builds que o Parça verificava nas versões anteriores continuam na página **Builds** e na aba **Builds salvas** de cada campeão, para aplicar à mão. Elas não entram mais sozinhas na seleção.
 
 ### Como cada parte é aplicada no cliente
 
@@ -143,7 +130,7 @@ As builds, a tier list e as páginas de campeão e de modo usam um banco de esta
 
 Os números vêm dos 2 patches mais recentes. Cada taxa de vitória é suavizada com 20 partidas virtuais a 50%, para que 3 vitórias em 3 jogos não passem à frente de 58% em 120. Os tiers vão por percentil: os 5% melhores são S+, os 12% seguintes S, e assim até o D.
 
-Campeões com poucas partidas ficam fora da tier list; o mínimo vai de 3 a 20 partidas, conforme o tamanho do banco. Cada parte de uma build precisa de 5 a 10 partidas do campeão; abaixo disso, a parte vem das runas da Riot, da biblioteca ou da IA. Todo número na interface mostra quantas partidas tem por trás.
+Campeões com poucas partidas ficam fora da tier list; o mínimo vai de 3 a 20 partidas, conforme o tamanho do banco. Cada parte de uma build precisa de 5 a 10 partidas do campeão; abaixo disso, a parte vem do OP.GG ou das runas da Riot. Todo número na interface mostra quantas partidas tem por trás.
 
 ## Conversar com o Parça
 
@@ -162,7 +149,7 @@ Com **Parça ao vivo** ligado (página **Overlays**), o app lê a [Live Client D
 - **Benchmark**: aos 10, 15 e 20 minutos, seu CS e seu ouro (valor dos itens mais o ouro na mão) contra a média local do campeão no modo, por exemplo “10 min: 62 CS, 19 abaixo da média local (81)”.
 - **Timers de objetivos** (desligado por padrão): avisa 1 min antes de dragão, Dragão Ancião, barão e inibidores renascerem. Os tempos vêm dos eventos que o jogo anuncia e valem só no Summoner's Rift; os campos da selva ficam de fora.
 - **Scouting**: no começo da partida, o app lê pelo cliente o elo e o histórico recente de cada jogador e avisa quem do outro lado está em forma com o campeão. O placar da página Partida mostra o elo e a forma dos dez jogadores. O **Modo Anti-Tilt** desliga o scouting.
-- **Aprimoramentos no ARAM: Desordem**: a escolha acontece no início e nos níveis 7, 11 e 15. Nesses momentos o app captura a janela do jogo, e o Parça diz qual aprimoramento combina com a build, com a taxa de vitória local de cada um, e como a build muda. Depois de escolher, aperte `Ctrl+Alt+O` (“Parça, veja minha tela”) ou use o atalho **Peguei aprimoramento** no chat. A build da partida é atualizada e o overlay passa a segui-la.
+- **Aprimoramentos no ARAM: Desordem**: assim que as cartas aparecem, o app lê os nomes delas na tela (reconhecimento de texto do próprio Windows, cerca de uma vez por segundo durante a partida) e mostra o tier de cada uma logo acima da carta, com a melhor marcada, além de um aviso com a conta: taxa de vitória nas suas estatísticas locais, o resultado com o seu campeão e os aprimoramentos que o OP.GG põe entre os fracos para ele. Trocou uma carta, a conta é refeita; escolheu, as marcas somem. Nada disso passa pela IA. Se o leitor de tela não puder rodar, vale o modo antigo: no início e nos níveis 7, 11 e 15 o app captura a janela do jogo e o Parça diz qual aprimoramento pegar. Depois de escolher, aperte `Ctrl+Alt+O` (“Parça, veja minha tela”) ou use o atalho **Peguei aprimoramento** no chat. A build da partida é atualizada e o overlay passa a segui-la.
 - **Dica da IA ao morrer**: o Parça olha seu estado, o próximo item e os itens e o KDA inimigos do placar e manda uma dica curta, no máximo uma a cada 2 min. Usa raciocínio leve e consome o limite do Codex.
 
 **Atalhos em partida.** Funcionam com o jogo em foco e só existem durante a partida:
@@ -219,7 +206,7 @@ A conexão com o cliente usa a API local do League em `127.0.0.1`. A Riot descre
 
 O app não lê memória do jogo, não injeta código, não simula teclas e não se comunica com o Vanguard. Também não tenta esconder sua presença, evitar detecção ou interferir no anticheat.
 
-Em partida, o app usa só a Live Client Data API oficial e uma janela comum por cima do jogo, com visual próprio e não da Riot. As dicas tratam do **seu** jogo: compras, farm, habilidades, aprimoramentos, benchmark e objetivos que o jogo anuncia. O app nunca rastreia nem estima recargas de feitiços ou ultimates inimigos, o que as regras da Riot proíbem. Também não mostra campos da selva, relíquias do ARAM, sentinelas no minimapa nem ultimates de aliados, porque isso exige ler a memória do jogo. A janela do jogo só é capturada em dois momentos: na escolha de aprimoramentos do ARAM: Desordem, se a opção estiver ligada, e quando você aperta `Ctrl+Alt+O`. A imagem vai para um arquivo temporário apagado logo após a resposta.
+Em partida, o app usa só a Live Client Data API oficial e uma janela comum por cima do jogo, com visual próprio e não da Riot. As dicas tratam do **seu** jogo: compras, farm, habilidades, aprimoramentos, benchmark e objetivos que o jogo anuncia. O app nunca rastreia nem estima recargas de feitiços ou ultimates inimigos, o que as regras da Riot proíbem. Também não mostra campos da selva, relíquias do ARAM, sentinelas no minimapa nem ultimates de aliados, porque isso exige ler a memória do jogo. A janela do jogo só é capturada em dois casos. No ARAM: Desordem, com a opção de aprimoramentos ligada, o app lê uma faixa do meio da janela, onde ficam os títulos das cartas, só com o jogo em primeiro plano; o texto é reconhecido no próprio computador e a imagem não é salva nem enviada. E quando você aperta `Ctrl+Alt+O`, ou na escolha de aprimoramentos se o leitor de tela não puder rodar: aí a imagem vai para um arquivo temporário, apagado logo após a resposta do Parça.
 
 ## Verificação manual com o cliente aberto
 
@@ -228,15 +215,15 @@ Em partida, o app usa só a Live Client Data API oficial e uma janela comum por 
 3. Com o Autoaccept ligado (padrão), confira que a partida encontrada é aceita uma vez. Desligue, busque de novo e teste **Aceitar** e **Recusar** no aviso grande; uma partida recusada nunca é aceita.
 4. Feche e abra o app: o Autoaccept continua como você deixou. Termine uma partida e confira que nenhuma nova busca começa.
 5. Na seleção de campeões, trave o campeão e confira na página Partida e no chat a build “pronta” com as fontes, e as runas, os feitiços e os itens importados antes da partida carregar.
-6. Espere todos escolherem: confira “Seleção completa”, a resposta do Parça com as fontes pesquisadas, a build verificada importada e a nova entrada na página **Builds**.
-7. Numa seleção seguinte contra o mesmo oponente (ou composição parecida no ARAM), confira “já verificada pelo Parça para um confronto parecido”.
+6. Confira as etiquetas **OP.GG** em runas, feitiços, itens e habilidades. Espere todos escolherem: confira “Seleção completa: pedindo dicas”, a resposta do Parça só com dicas, e que nada foi reimportado.
+7. Peça uma build no chat: ela aparece com botões, mas não é importada nem muda a build da partida.
 8. Numa partida de ARAM (ou ARAM: Desordem), abra a loja: o conjunto “Parça: <campeão> · ARAM” aparece entre os conjuntos de itens.
 9. Em Sem bordas, confira os avisos do overlay no monitor do jogo, com o mouse no outro monitor:
    - o próximo item ao morrer e “suba R” no nível 6;
    - o scouting no início e o benchmark aos 10 min;
    - com os timers ligados, o aviso do dragão.
 
-   Aperte `Ctrl+Alt+P` para ver o painel e de novo para fechá-lo. No ARAM: Desordem, confira o aviso de aprimoramento no início e no nível 7, e o `Ctrl+Alt+O`.
+   Aperte `Ctrl+Alt+P` para ver o painel e de novo para fechá-lo. No ARAM: Desordem, confira o tier acima de cada carta de aprimoramento quando elas aparecerem, e o `Ctrl+Alt+O`.
 10. No fim da partida, confira o relatório com medalhas e gráficos, a revisão do Parça e o resultado gravado na build da biblioteca.
 11. Na página **Início**, confira a coleta de estatísticas andando fora da partida e pausada na seleção.
 12. Escolha uma janela e peça análise; confira a resposta e a remoção da captura temporária.

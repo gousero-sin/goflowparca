@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Database, FolderOpen, Trash2 } from 'lucide-react';
 import type { AppSettings, AppState, FlashKey, ThemeName } from '../../../shared/contracts';
 import { api, invalidate, useRun } from '../api';
-import { Button, Card, Toggle } from '../ui';
+import { Button, Card, Page, Toggle } from '../ui';
 import { StatsCard } from './HomePage';
 import { PageHead } from './parts';
 
@@ -19,9 +19,8 @@ const sections: Array<{ title: string; rows: Row[] }> = [
     { key: 'autoaccept', label: 'Autoaccept', description: 'Aceita toda partida encontrada, com a fila iniciada aqui ou no cliente. Uma partida que você recusar nunca é aceita.' },
   ] },
   { title: 'Builds', rows: [
-    { key: 'instantBuild', label: 'Build na hora do lock', description: 'Assim que você trava o campeão (ou troca no ARAM): estatística local, runas da Riot e biblioteca, sem esperar a IA.' },
-    { key: 'autoBuildInChampSelect', label: 'Conferir com o Parça quando a escalação fechar', description: 'A Luna pesquisa as fontes atuais (lolalytics, op.gg, u.gg, blitz.gg) com os números locais e o print da seleção, ajusta ao confronto e salva na biblioteca.' },
-    { key: 'reuseVerifiedBuilds', label: 'Reaproveitar confrontos já verificados', description: 'Se a biblioteca já tem uma build conferida para um confronto parecido (e ela não vem perdendo), usa sem nova consulta.' },
+    { key: 'instantBuild', label: 'Build na hora do lock', description: 'Assim que você trava o campeão (ou troca no ARAM): a build do OP.GG; estatística local e runas da Riot se ele não responder.' },
+    { key: 'autoBuildInChampSelect', label: 'Dicas do Parça quando a escalação fechar', description: 'A Luna olha aliados, inimigos e o print da seleção e manda dicas do confronto. Ela não muda a build.' },
     { key: 'importRunes', label: 'Importar runas sozinho', description: 'Cria ou reaproveita a página “Parça: campeão”.' },
     { key: 'importSpells', label: 'Importar feitiços sozinho', description: 'Na seleção de campeões, com o Flash onde você escolher abaixo.' },
     { key: 'importItems', label: 'Importar itens sozinho', description: 'Conjunto “Parça: campeão” no mapa da partida.' },
@@ -40,7 +39,7 @@ export function SettingsPage({ state }: { state: AppState }) {
   const [confirm, setConfirm] = useState(false);
   const set = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => run(() => api.setSetting(key, value));
   return (
-    <div className="page">
+    <Page>
       <PageHead crumbs={['LeagueParça', 'Configurações']} title="Configurações" />
       <div className="home-grid">
         <div className="grid">
@@ -62,9 +61,9 @@ export function SettingsPage({ state }: { state: AppState }) {
                 )}
                 {section.title === 'App' && (
                   <div className="setting">
-                    <span className="toggle-label" style={{ flex: 1 }}><b>Tema</b><small>Escuro ou Azul, como no Blitz.</small></span>
+                    <span className="toggle-label" style={{ flex: 1 }}><b>Tema</b><small>Vidro roxo profundo (Ametista) ou puxado para o azul (Índigo).</small></span>
                     <select className="field" value={state.settings.theme} onChange={event => set('theme', event.target.value as ThemeName)}>
-                      <option value="dark">Escuro</option><option value="blue">Azul</option>
+                      <option value="dark">Ametista</option><option value="blue">Índigo</option>
                     </select>
                   </div>
                 )}
@@ -86,6 +85,6 @@ export function SettingsPage({ state }: { state: AppState }) {
           </Card>
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

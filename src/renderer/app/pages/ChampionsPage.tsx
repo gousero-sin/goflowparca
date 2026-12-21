@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
 import type { AppState, QueueGroup } from '../../../shared/contracts';
 import { groupLabels } from '../../../shared/queues';
 import { roleLabels } from '../../view-model';
 import { api, useQuery } from '../api';
 import { ChampionIcon } from '../game';
 import { useRouter } from '../router';
-import { Empty, ErrorNote, Loading, Segmented, TierBadge, WinRate } from '../ui';
+import { Empty, ErrorNote, Loading, Page, SearchField, Segmented, TierBadge, WinRate } from '../ui';
 import { GroupTabs, PageHead } from './parts';
 
 const loose = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -28,11 +27,11 @@ export function ChampionsPage({ state, initialGroup }: { state: AppState; initia
     return items;
   }, [list.data, role, filter, sort]);
   return (
-    <div className="page">
+    <Page>
       <PageHead crumbs={['League of Legends', 'Campeões']} title="Campeões" description={`Builds, counters e habilidades de cada campeão, com as estatísticas de ${groupLabels[group]} do seu cliente.`} />
       <GroupTabs value={group} onChange={setGroup} />
       <div className="toolbar">
-        <div className="input-icon"><Search size={15} /><input className="field" placeholder="Buscar campeão" value={filter} onChange={event => setFilter(event.target.value)} /></div>
+        <SearchField aria-label="Buscar campeão" placeholder="Buscar campeão" value={filter} onChange={event => setFilter(event.target.value)} />
         <Segmented items={[{ id: null, label: 'Todos' }, ...Object.entries(roleLabels).map(([id, label]) => ({ id, label }))]} value={role} onChange={setRole} />
         <Segmented<Sort> items={[{ id: 'name', label: 'A–Z' }, { id: 'tier', label: 'Tier' }, { id: 'games', label: 'Mais jogados' }]} value={sort} onChange={setSort} />
       </div>
@@ -51,6 +50,6 @@ export function ChampionsPage({ state, initialGroup }: { state: AppState; initia
           ))}
         </div>
       )}
-    </div>
+    </Page>
   );
 }

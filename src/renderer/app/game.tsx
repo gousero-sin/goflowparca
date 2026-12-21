@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowRight, Check, Download, RefreshCw, Sparkles } from 'lucide-react';
 import type { AppState, AugmentStat, BuildPart, BuildPlan, BuildSuggestion, ItemPathOption, RuneOption, Sample } from '../../shared/contracts';
+import { itemCost } from '../build-library';
 import { partApplyState, rarityLabels, refId, runeIds, sampleText, skillSequence } from '../view-model';
 import { assetSrc, useGameIndex } from './api';
 import { Button, SourceBadge, TierBadge, WinRate } from './ui';
@@ -142,24 +143,30 @@ export function SkillGrid({ skills }: { skills: NonNullable<BuildPlan['skills']>
 
 function ItemBlock({ block }: { block: NonNullable<BuildPlan['items']>[number] }) {
   const index = useGameIndex();
-  const ids = block.items.map(ref => refId(ref, index.items)).filter((value): value is number => value !== null);
-  const grouped: Array<{ id: number; count: number }> = [];
-  for (const id of ids) {
-    const last = grouped[grouped.length - 1];
-    if (last?.id === id) last.count++;
-    else grouped.push({ id, count: 1 });
-  }
   const core = block.block === 'Core';
+  const total = core ? itemCost(block.items, index.items) : null;
+  const grouped: Array<{ id: number | null; name: string; count: number }> = [];
+  for (const ref of block.items) {
+    const id = refId(ref, index.items);
+    const last = grouped.at(-1);
+    if (last && last.id === id && last.name === ref.name) last.count++;
+    else grouped.push({ id, name: ref.name, count: 1 });
+  }
   return (
-    <div className="item-block">
-      <span>{block.block}</span>
-      <div className="items-row">
-        {grouped.map((item, position) => (
-          <span key={`${item.id}-${position}`} className="row" style={{ gap: 4 }}>
-            {core && position > 0 && <ArrowRight size={14} className="arrow" />}
-            <ItemIcon id={item.id} size={core ? 40 : 32} count={item.count} />
-          </span>
-        ))}
+    <div className={core ? 'item-block purchase-core' : 'item-block'}>
+      <span>{core ? 'Núcleo · ordem de compra' : block.block}{total && <strong> · {total.toLocaleString('pt-BR')} ouro</strong>}</span>
+      <div className="items-row wrap">
+        {grouped.map(({ id, name, count }, position) => {
+          const item = id ? index.items[id] : null;
+          return (
+            <div key={position} className="purchase-item" title={name}>
+              {core && position > 0 && <ArrowRight size={14} className="arrow" />}
+              {item && <ItemIcon id={id} size={core ? 40 : 32} count={count} />}
+              {(core || !item) && <div><b>{name}{!item && count > 1 && ' ×' + count}</b>
+                {!!item?.price && <small>{(item.price * count).toLocaleString('pt-BR')} ouro</small>}</div>}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -170,13 +177,13 @@ function SampleNote({ sample }: { sample: Sample | undefined }) {
   return <span className="sample" title={sampleText(sample)}><WinRate sample={sample} /> · {sample.games} jogos</span>;
 }
 
-function RuneAlternatives({ options, onChoose }: { options: RuneOption[]; onChoose(index: number): void }) {
+function RuneAlternatives({ options, current, onChoose }: { current: number[]; options: RuneOption[]; onChoose(index: number): void }) {
   if (options.length < 2) return null;
   return (
     <div className="grid" style={{ gap: 4, marginTop: 12 }}>
       <span className="eyebrow">Outras páginas</span>
       {options.map((option, index) => (
-        <button key={index} type="button" className="item-option" onClick={() => onChoose(index)}>
+        <button key={index} type="button" className="item-option" aria-pressed={option.perks.join() === current.join()} onClick={() => onChoose(index)}>
           <PerkIcon id={option.perks[0]} size={26} keystone />
           <StyleIcon id={option.subStyleId} size={18} />
           <SourceBadge source={option.source} />
@@ -249,18 +256,25 @@ export function BuildView({ plan, state, suggestion, onApply, applied, onChooseR
             const done = applied?.[part];
             return (
               <Button key={part} size="sm" variant={done ? 'done' : 'primary'} icon={done ? <Check size={14} /> : <Download size={14} />} disabled={!allowed.enabled} title={allowed.reason}
-                onClick={() => onApply!(part)}>{done ? `${partLabels[part][0].toUpperCase()}${partLabels[part].slice(1)} importados` : `Importar ${partLabels[part]}`}</Button>
+                onClick={() => onApply!(part)}>{done ? `${partLabels[part][0].toUpperCase()}${partLabels[part].slice(1)} ${part === 'runes' ? 'importadas' : 'importados'}` : `Importar ${partLabels[part]}`}</Button>
             );
           })}
-          {onVerify && <Button size="sm" variant="gold-outline" icon={<RefreshCw size={14} />} disabled={state.busy} onClick={onVerify}>Conferir com o Parça</Button>}
+          {onVerify && <Button size="sm" variant="accent-outline" icon={<RefreshCw size={14} />} disabled={state.busy} onClick={onVerify}>Dicas do Parça</Button>}
         </div>
       )}
       <div className="build-grid">
+        {plan.items && (
+          <section className="build-section purchases">
+            <header><h3>Plano de compra</h3><SourceBadge source={sources.items} /><SampleNote sample={samples.items} /></header>
+            <div className="item-blocks">{plan.items.map((block, position) => <ItemBlock key={`${block.block}-${position}`} block={block} />)}</div>
+            {onChooseCore && suggestion && <CoreAlternatives options={suggestion.alternatives.core} current={coreIds} onChoose={onChooseCore} />}
+          </section>
+        )}
         {runes && (
           <section className="build-section">
             <header><h3>Runas</h3><SourceBadge source={sources.runes} /><SampleNote sample={samples.runes} /></header>
             <RunePage primaryStyleId={runes.primaryStyleId} subStyleId={runes.subStyleId} perks={[...runes.primary, ...runes.secondary, ...runes.shards]} />
-            {onChooseRunes && suggestion && <RuneAlternatives options={suggestion.alternatives.runes} onChoose={onChooseRunes} />}
+            {onChooseRunes && suggestion && <RuneAlternatives current={[...runes.primary, ...runes.secondary, ...runes.shards]} options={suggestion.alternatives.runes} onChoose={onChooseRunes} />}
           </section>
         )}
         <div className="grid" style={{ alignContent: 'start' }}>
@@ -277,13 +291,6 @@ export function BuildView({ plan, state, suggestion, onApply, applied, onChooseR
             </section>
           )}
         </div>
-        {plan.items && (
-          <section className="build-section">
-            <header><h3>Itens</h3><SourceBadge source={sources.items} /><SampleNote sample={samples.items} /></header>
-            <div className="item-blocks">{plan.items.map((block, position) => <ItemBlock key={`${block.block}-${position}`} block={block} />)}</div>
-            {onChooseCore && suggestion && <CoreAlternatives options={suggestion.alternatives.core} current={coreIds} onChoose={onChooseCore} />}
-          </section>
-        )}
         {suggestion && suggestion.augments.length > 0 && (
           <section className="build-section">
             <header><h3>Aprimoramentos mais fortes</h3><span className="sample">vitórias com {suggestion.champion}</span></header>

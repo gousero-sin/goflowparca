@@ -117,7 +117,7 @@ export type AppSettings = {
   overlayAiTips: boolean;
   /** Remind dragon, Baron and inhibitor respawns a minute ahead (Summoner's Rift). */
   overlayObjectives: boolean;
-  /** ARAM: Desordem: screenshot the game when augments are offered and adjust the build. */
+  /** ARAM: Desordem: read the augment cards off the screen when they are offered and mark the best one. */
   readAugments: boolean;
   /** Read the tips aloud (Windows voice): works even when no window can show over the game. */
   overlayVoice: boolean;
@@ -140,7 +140,28 @@ export type LiveTip = {
   text: string;
   /** Game clock, in seconds. */
   time: number;
+  /** The augments on screen, rated: the tip lists them. */
+  offer?: AugmentOffer;
 };
+/** One of the augments offered on screen (ARAM: Desordem), rated for my champion. */
+export type AugmentOption = {
+  id: number;
+  name: string;
+  tier: Tier;
+  /** The one to take: the best rated of the offer. */
+  best: boolean;
+  /** Everyone's games with it in this mode, and my champion's. */
+  sample: Sample;
+  champion: Sample;
+  /** OP.GG's tier for my champion (3 to 5: its list leaves the two best tiers out); null when it is not on the list. */
+  opggTier: number | null;
+  /** Centre of its card, as a share of the game window's width. */
+  x: number;
+};
+/** `top`: where the titles of the cards are, as a share of the game window's height. */
+export type AugmentOffer = { options: AugmentOption[]; top: number };
+/** A mark over an augment card: `left` is the card's centre in the marks window, as a share of its width. */
+export type OfferMark = AugmentOption & { left: number };
 export type ClientDetails = {
   phase: string | null;
   summoner: Summoner | null;
@@ -157,7 +178,7 @@ export type ClientDetails = {
 // ---------- builds ----------
 
 /** Where a part of a build came from. */
-export type BuildSource = 'stats' | 'riot' | 'library' | 'luna' | 'default';
+export type BuildSource = 'opgg' | 'stats' | 'riot' | 'library' | 'luna' | 'default';
 export type SuggestionPart = 'runes' | 'spells' | 'items' | 'skills';
 export type RuneOption = { primaryStyleId: number; subStyleId: number; perks: number[]; sample: Sample | null; source: BuildSource };
 export type ItemPathOption = { items: number[]; sample: Sample };
@@ -272,9 +293,16 @@ export type ChampionDetail = {
   personal: (Sample & { kda: number; csPerMin: number }) | null;
   library: SavedBuild[];
   patch: string | null;
+  /** Where the tier, rates and counters came from: OP.GG, or the games this client read. */
+  source: StatsSource;
 };
+/** OP.GG, or the local games this client read. */
+export type StatsSource = 'opgg' | 'local';
+/** A champion worth picking in this champion select, and why. */
+export type PickSuggestion = { championId: number; position: Position | null; tier: Tier | null; sample: Sample | null; reasons: string[]; score: number };
+export type PickSuggestions = { key: string; position: Position | null; opponentId: number | null; source: StatsSource; picks: PickSuggestion[]; note: string | null };
 export type TierListEntry = { championId: number; position: Position | null; sample: Sample; pickRate: number; banRate: number; tier: Tier };
-export type TierList = { group: QueueGroup; position: Position | null; patch: string | null; games: number; minGames: number; entries: TierListEntry[] };
+export type TierList = { group: QueueGroup; position: Position | null; patch: string | null; games: number; minGames: number; entries: TierListEntry[]; source: StatsSource; note: string | null };
 export type SearchResult = { champions: Array<{ id: number; name: string }>; player: { puuid: string; name: string; tag: string | null } | null };
 /** Names and icon paths of the game's objects, for the interface. Icons are client asset paths. */
 export type GameIndex = {
@@ -383,6 +411,8 @@ export interface LeagueParcaApi {
   getChampions(group: QueueGroup): Promise<ChampionListEntry[]>;
   getChampion(championId: number, group: QueueGroup, position: Position | null): Promise<ChampionDetail>;
   getTierList(group: QueueGroup, position: Position | null): Promise<TierList>;
+  /** Champions to pick in this champion select (Summoner's Rift); null elsewhere. */
+  getPickSuggestions(): Promise<PickSuggestions | null>;
   getAugments(group: QueueGroup, championId?: number | null): Promise<AugmentStat[]>;
   getLibrary(): Promise<SavedBuild[]>;
   deleteSavedBuild(id: string): Promise<void>;
@@ -400,6 +430,8 @@ export interface OverlayApi {
   onTip(callback: (tip: LiveTip, speak: boolean) => void): () => void;
   /** Take the tips of this kind off the screen now (the hotkey closing the status panel). */
   onDismiss(callback: (kind: LiveTip['kind']) => void): () => void;
+  /** The marks over the augment cards on screen, or null when the cards are gone. */
+  onOffer(callback: (marks: OfferMark[] | null) => void): () => void;
 }
 export const defaultSettings = (): AppSettings => ({
   startWithWindows: true, showWhenLeagueOpens: true, openOnChampSelect: true, introVideo: true, theme: 'dark',

@@ -41,12 +41,17 @@
     "files": [
       "dist/**",
       "!dist/parca-keys.exe",
+      "!dist/parca-eyes.exe",
       "package.json"
     ],
     "extraResources": [
       {
         "from": "dist/parca-keys.exe",
         "to": "parca-keys.exe"
+      },
+      {
+        "from": "dist/parca-eyes.exe",
+        "to": "parca-eyes.exe"
       }
     ],
     "win": {

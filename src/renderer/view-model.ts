@@ -44,10 +44,10 @@ export function startLabel(state: AppState, chosen: string): { text: string; tit
 
 export function pickHint(state: AppState): string {
   const settings = state.settings;
-  if (settings.instantBuild && !state.champSelect?.locked) return 'Trave o campeão: a build entra na hora, da estatística local, da Riot e da sua biblioteca.';
-  if (!settings.autoBuildInChampSelect) return 'Use os atalhos do chat para pedir build, runas ou matchup deste campeão.';
-  if (state.champSelect?.complete) return 'Escalação fechada: o Parça confere a build desta partida pesquisando as fontes.';
-  return 'Quando todos escolherem, o Parça pesquisa as builds atuais e confere a sua contra esta escalação.';
+  if (settings.instantBuild && !state.champSelect?.locked) return 'Trave o campeão: a build do OP.GG entra na hora.';
+  if (!settings.autoBuildInChampSelect) return 'Use os atalhos do chat para pedir dicas do matchup deste campeão.';
+  if (state.champSelect?.complete) return 'Escalação fechada: o Parça manda dicas para esta partida.';
+  return 'Quando todos escolherem, o Parça manda dicas contra esta escalação.';
 }
 
 export function readyCheckText(state: AppState): string {
@@ -117,8 +117,8 @@ export const placeholders = [championPlaceholder, enemyPlaceholder, augmentPlace
 
 export type QuickPromptId = 'build' | 'runes' | 'skills' | 'matchup' | 'review' | 'augment' | 'live';
 export const quickPrompts: Array<{ id: QuickPromptId; label: string }> = [
-  { id: 'build', label: 'Build de itens' },
-  { id: 'runes', label: 'Runas' },
+  { id: 'build', label: 'Dicas da build' },
+  { id: 'runes', label: 'Dicas das runas' },
   { id: 'skills', label: 'Habilidades' },
   { id: 'matchup', label: 'Matchup' },
   { id: 'review', label: 'Revisar pós-jogo' },
@@ -144,12 +144,12 @@ export function quickPromptText(id: QuickPromptId, state: AppState): { text: str
   const against = pick?.enemies.length ? ` contra ${pick.enemies.join(', ')}` : '';
   let text: string;
   switch (id) {
-    case 'build': text = `Monte a build de itens de ${champion}${where}${against}.`; break;
-    case 'runes': text = `Quais runas usar de ${champion}${where}${against}?`; break;
+    case 'build': text = `Explique a build de itens de ${champion}${where}${against}: o que cada item faz por mim e quando priorizar.`; break;
+    case 'runes': text = `Como aproveitar as runas de ${champion}${where}${against}?`; break;
     case 'skills': text = `Qual a ordem de habilidades e os combos principais de ${champion}?`; break;
     case 'matchup': text = `Como jogar de ${champion} contra ${pick?.enemies.length ? pick.enemies.join(', ') : enemyPlaceholder}? Fase de rotas, picos de poder e o que evitar.`; break;
     case 'review': text = 'Analise meu pós-jogo: o que fiz bem, o que revisar e um foco para a próxima partida.'; break;
-    case 'augment': text = `Peguei o aprimoramento ${augmentPlaceholder}. Ajuste minha build para ele.`; break;
+    case 'augment': text = `Peguei o aprimoramento ${augmentPlaceholder}. Como aproveitar ele?`; break;
     case 'live': text = 'O que eu faço agora nesta partida?'; break;
   }
   return { text, complete: !placeholders.some(placeholder => text.includes(placeholder)) };

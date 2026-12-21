@@ -22,15 +22,13 @@ type Builds = {
   /** ARAM: Desordem augment names, sent once per conversation in that mode. */
   augmentText?(): Promise<string | null>;
 };
-/** Builds of champion select: statistics, Riot and the library of verified matchups. */
+/** Builds of champion select: OP.GG, then local statistics and Riot's pages. */
 export type Suggestions = {
   forPick(pick: ChampSelectInfo, game: GameInfo | null): Promise<BuildSuggestion | null>;
-  /** The numbers behind a build, for the assistant. */
+  /** The build in use and the numbers behind it, as context for the assistant's tips. */
   describe(suggestion: BuildSuggestion): string;
   withRunes(suggestion: BuildSuggestion, index: number): Promise<BuildSuggestion>;
   withCore(suggestion: BuildSuggestion, index: number): Promise<BuildSuggestion>;
-  /** Saves the build the assistant verified for this lineup; returns its id in the library. */
-  save(suggestion: BuildSuggestion, plan: BuildPlan, note: string | null): Promise<string | null>;
   recordOutcome(libraryId: string, win: boolean): Promise<void>;
   markUsed(libraryId: string): Promise<void>;
 };
@@ -47,17 +45,17 @@ export const reviewPrompt = 'Revise minha partida com esses dados: o que fiz bem
 type AskOptions = { sourceId?: string; imageOptional?: boolean; shown?: ChatMessage; effort?: 'low' | 'medium' | 'high' };
 
 /**
- * The automatic request sent when the lineup is locked. The statistics build is already imported, so
- * there is time for a quick web search; still short, since runes lock when the game loads.
+ * The automatic request sent when the lineup is locked. The build (OP.GG) is already imported and is
+ * not the assistant's to change: it only gives tips for this lineup.
  */
-export const autoBuildPrompt = 'Todos os campeões desta seleção foram escolhidos. Pesquise rápido na web (uma ou duas fontes: comece pelo lolalytics e, se uma página não abrir, passe para op.gg, u.gg ou blitz.gg) a build atual do meu campeão neste modo e patch, confira com a build estatística do Parça, se vier, e ajuste aos aliados, aos inimigos e à imagem da seleção, se houver. Responda em até 8 linhas, diga as fontes e termine com o bloco leagueparca com runes, spells, skills e items.';
+export const autoBuildPrompt = 'Todos os campeões desta seleção foram escolhidos. A build do meu campeão já veio do OP.GG e foi importada: não monte nem troque build. Me dê até 5 dicas curtas para esta partida, olhando os aliados, os inimigos e a imagem da seleção, se houver: como jogar o confronto, ameaças do time inimigo, quando lutar e o que evitar. Sem bloco leagueparca.';
 /** A champion swapped in after the check waits this long, so a quick series of swaps asks once. */
 export const swapSettle = 4000;
 
 const mapNames: Record<number, string> = { 11: "Summoner's Rift", 12: 'Howling Abyss', 30: 'Arena' };
 const partNames: Record<BuildPart, string> = { runes: 'runas', spells: 'feitiços', items: 'itens' };
 const importSetting: Record<BuildPart, keyof AppSettings> = { runes: 'importRunes', spells: 'importSpells', items: 'importItems' };
-const sourceNames = { stats: 'estatística local', riot: 'Riot', library: 'biblioteca', luna: 'Parça', default: 'padrão' } as const;
+const sourceNames = { opgg: 'OP.GG', stats: 'estatística local', riot: 'Riot', library: 'biblioteca', luna: 'Parça', default: 'padrão' } as const;
 
 /** "ARAM: Desordem (Howling Abyss)", or null when no lobby or game is known. */
 export function gameModeText(game: GameInfo | null): string | null {
@@ -81,19 +79,6 @@ export function clientContext(state: AppState): string | null {
     if (pick.enemies.length) lines.push(`Inimigos: ${pick.enemies.join(', ')}`);
   }
   return lines.length ? `[Contexto do cliente]\n${lines.join('\n')}` : null;
-}
-
-/** Parts of the assistant's build replace the suggestion's; the rest of the suggestion stays. */
-export function mergePlans(base: BuildPlan, verified: BuildPlan): { plan: BuildPlan; changed: BuildPart[]; skills: boolean } {
-  const plan: BuildPlan = { ...base };
-  const changed: BuildPart[] = [];
-  for (const part of ['runes', 'spells', 'items'] as const) {
-    if (!verified[part]) continue;
-    if (JSON.stringify(verified[part]) !== JSON.stringify(base[part])) changed.push(part);
-    (plan as Record<string, unknown>)[part] = verified[part];
-  }
-  if (verified.skills) plan.skills = verified.skills;
-  return { plan, changed, skills: Boolean(verified.skills) };
 }
 
 export class AppWorkflow {
@@ -216,8 +201,10 @@ export class AppWorkflow {
     })();
   }
 
-  /** Build the in-game coach follows, if the assistant gave one for my champion. */
+  /** Build the in-game coach follows: champion select's, or one loaded when the match started without it. */
   currentGamePlan(): BuildPlan | null { return this.gamePlan; }
+  /** A build loaded during the match (no champion select, e.g. practice tool): only for my champion. */
+  setGamePlan(plan: BuildPlan): void { if (this.isMine(plan)) this.gamePlan = plan; }
   /** My champion: in a match the game itself says; otherwise champion select. */
   myChampion(): string | null {
     if (this.state.client === 'in-game' && this.liveChampion) return this.liveChampion;
@@ -241,7 +228,7 @@ export class AppWorkflow {
 
   /**
    * A short request during the match (overlay tips, augments): not shown in the chat, skipped while
-   * the assistant is busy. A build for my champion in the reply becomes this match's build.
+   * the assistant is busy. Tips only: a build in the reply never changes this match's build.
    */
   async askLive(prompt: string, sourceId?: string): Promise<string | null> {
     if (this.state.busy) return null;
@@ -250,9 +237,7 @@ export class AppWorkflow {
       const shot = sourceId ? await this.capture(sourceId).catch(() => null) : null;
       try {
         const assistant = await this.getAssistant();
-        const { text, build } = extractBuildPlan(await assistant.ask(await this.prompt(prompt, assistant), shot?.path, { effort: 'low' }));
-        if (build && this.isMine(build)) this.gamePlan = build;
-        return text;
+        return extractBuildPlan(await assistant.ask(await this.prompt(prompt, assistant), shot?.path, { effort: 'low' })).text;
       } finally { await shot?.cleanup(); }
     } catch { return null; }
     finally { this.setState({ ...this.state, busy: false }); }
@@ -266,8 +251,8 @@ export class AppWorkflow {
   // ---------- champion select builds ----------
 
   /**
-   * As soon as my champion is locked (or swapped in, in ARAM): the build from the statistics, Riot's
-   * pages and the library, imported right away like Blitz does, without waiting for the assistant.
+   * As soon as my champion is locked (or swapped in, in ARAM): the build from OP.GG (local statistics and
+   * Riot's pages where it has nothing), imported right away like Blitz does. The assistant never changes it.
    */
   private maybeInstantBuild(): void {
     const pick = this.state.champSelect;
@@ -349,18 +334,18 @@ export class AppWorkflow {
     if (this.state.client === 'champ-select') await this.clientAction(() => this.importSuggestion([part], this.suggestionRun, true));
   }
 
-  /** Asks the assistant now to check the build against this lineup. */
+  /** Asks the assistant now for tips on this lineup, with the build in use as context. */
   async verifySuggestion(): Promise<void> {
     const suggestion = this.state.suggestion;
-    if (!suggestion) throw new Error('Não há build de seleção para conferir.');
-    await this.ask(this.verifyPrompt(suggestion), { shown: { role: 'notice', text: `Pedindo ao Parça para conferir a build de ${suggestion.champion} contra esta escalação.` }, effort: 'low' });
+    if (!suggestion) throw new Error('Não há build de seleção para comentar.');
+    await this.ask(this.verifyPrompt(suggestion), { shown: { role: 'notice', text: `Pedindo ao Parça dicas de ${suggestion.champion} contra esta escalação.` }, effort: 'low' });
   }
 
   private verifyPrompt(suggestion: BuildSuggestion | null): string {
     return suggestion && this.suggestions ? `${autoBuildPrompt}\n\n${this.suggestions.describe(suggestion)}` : autoBuildPrompt;
   }
 
-  /** Once per champion select (and per champion, after swaps), when every pick is locked, ask for this game's build. */
+  /** Once per champion select (and per champion, after swaps), when every pick is locked, ask for tips on this game. */
   private maybeAutoBuild(): void {
     const pick = this.state.champSelect;
     if (!this.state.settings.autoBuildInChampSelect || this.state.client !== 'champ-select') return;
@@ -383,38 +368,15 @@ export class AppWorkflow {
       return;
     }
     this.autoBuildSession = key;
-    if (suggestion && this.state.settings.reuseVerifiedBuilds && suggestion.verified && suggestion.championId === pick.championId) {
-      this.append({ role: 'notice', text: `Build de ${suggestion.champion} já verificada pelo Parça para um confronto parecido: mantida sem nova consulta.` });
-      return;
-    }
     const against = pick.enemies.length ? ` contra ${pick.enemies.join(', ')}` : '';
-    const shown: ChatMessage = { role: 'notice', text: `Seleção completa: pedindo runas e build de ${pick.champion}${pick.position ? ` (${pick.position})` : ''}${against}.` };
+    const shown: ChatMessage = { role: 'notice', text: `Seleção completa: pedindo dicas de ${pick.champion}${pick.position ? ` (${pick.position})` : ''}${against}.` };
     void (async () => {
       let sourceId: string | undefined;
       try { sourceId = (await this.findCaptureWindow?.()) ?? undefined; }
       catch { sourceId = undefined; }
-      // Low reasoning effort answers in ~4s instead of ~20s: runes must be set before the game loads.
+      // Low reasoning effort answers in ~4s instead of ~20s: the tips should come before the game loads.
       await this.ask(this.verifyPrompt(suggestion), { sourceId, imageOptional: true, shown, effort: 'low' }).catch(() => undefined);
     })();
-  }
-
-  /** The assistant's build for my champion in champion select: it replaces the suggestion and goes to the library. */
-  private async adoptVerified(build: BuildPlan, reply: string): Promise<void> {
-    const suggestion = this.state.suggestion;
-    if (!suggestion || !this.suggestions) return;
-    const { plan, changed } = mergePlans(suggestion.plan, build);
-    const sources = { ...suggestion.sources };
-    for (const part of ['runes', 'spells', 'items', 'skills'] as const) if (build[part]) sources[part] = 'luna';
-    const applied = { ...suggestion.applied };
-    for (const part of changed) applied[part] = false;
-    const next: BuildSuggestion = { ...suggestion, plan, sources, applied, verified: true };
-    this.setState({ ...this.state, suggestion: next });
-    this.gamePlan = plan;
-    const note = reply.replace(/\s+/g, ' ').trim().slice(0, 400) || null;
-    const libraryId = await this.suggestions.save(next, plan, note).catch(() => null);
-    if (libraryId && this.state.suggestion?.key === next.key) this.setState({ ...this.state, suggestion: { ...this.state.suggestion, libraryId } });
-    // Parts already imported and unchanged are skipped.
-    await this.importSuggestion(this.autoParts());
   }
 
   // ---------- queue ----------
@@ -455,7 +417,7 @@ export class AppWorkflow {
     this.setState({ ...this.state, messages: [] });
   }
 
-  /** Applies the runes or items of an assistant reply: on the user's click, or automatically for their pick. */
+  /** Applies the runes or items of a build in a reply, on the user's click only. */
   async applyBuild(messageIndex: unknown, part: unknown): Promise<void> {
     const plan = Number.isSafeInteger(messageIndex) ? this.state.messages[messageIndex as number]?.build : undefined;
     if (!plan && (part === 'runes' || part === 'items' || part === 'spells')) throw new Error('Esta mensagem não tem uma build para aplicar.');
@@ -504,12 +466,9 @@ export class AppWorkflow {
         response = await assistant.ask(await this.prompt(text, assistant), shot?.path, options.effort ? { effort: options.effort } : undefined);
       }
       finally { await shot?.cleanup(); }
+      // The assistant gives tips: a build in its reply is only shown, with buttons to apply it by hand.
       const { text: shown, build } = extractBuildPlan(response);
       this.append(build ? { role: 'assistant', text: shown, build } : { role: 'assistant', text: shown });
-      if (build && this.isMine(build)) this.gamePlan = build;
-      const suggestion = this.state.suggestion;
-      if (build && this.suggestions && suggestion && this.state.client === 'champ-select' && normalize(suggestion.champion) === normalize(build.champion)) void this.adoptVerified(build, shown);
-      else if (build && this.shouldAutoApply(build)) void this.autoApply(this.state.messages.length - 1);
     } catch (error) {
       const message = this.message(error);
       this.append({ role: 'error', text: message });
@@ -537,22 +496,6 @@ export class AppWorkflow {
     if (this.state.phase === 'EndOfGame' && this.postGameSummary && !text.includes('[Pós-jogo]')) parts.push(this.postGameSummary);
     parts.push(text);
     return parts.join('\n\n');
-  }
-
-  /** Only a build for the champion I locked, during champion select: another champion's build never changes my page. */
-  private shouldAutoApply(build: BuildPlan): boolean {
-    const mine = this.state.champSelect?.champion;
-    return Boolean(this.builds && this.autoParts().length && this.state.client === 'champ-select' && mine && normalize(mine) === normalize(build.champion));
-  }
-
-  /** Runes and spells first: they lock when the game loads. */
-  private async autoApply(index: number): Promise<void> {
-    const build = this.state.messages[index]?.build;
-    if (!build) return;
-    for (const part of this.autoParts()) {
-      if (!build[part]) continue;
-      await this.applyBuild(index, part).catch(() => undefined); // Failures are shown as chat messages.
-    }
   }
 
   private async getAssistant(): Promise<Assistant> {

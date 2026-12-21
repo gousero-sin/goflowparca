@@ -41,12 +41,12 @@ describe('parseRichText', () => {
 describe('quickPromptText', () => {
   it('uses the champion select context when there is one', () => {
     const state = { ...initialState(), client: 'champ-select' as const, champSelect: { champion: 'Ahri', position: 'Meio', allies: [], enemies: ['Zed'], complete: false, sessionKey: null } };
-    expect(quickPromptText('build', state)).toEqual({ text: 'Monte a build de itens de Ahri jogando de Meio contra Zed.', complete: true });
+    expect(quickPromptText('build', state)).toEqual({ text: 'Explique a build de itens de Ahri jogando de Meio contra Zed: o que cada item faz por mim e quando priorizar.', complete: true });
     expect(quickPromptText('matchup', state).complete).toBe(true);
   });
 
   it('leaves a placeholder without context', () => {
-    expect(quickPromptText('runes', initialState())).toEqual({ text: 'Quais runas usar de [campeão]?', complete: false });
+    expect(quickPromptText('runes', initialState())).toEqual({ text: 'Como aproveitar as runas de [campeão]?', complete: false });
   });
 });
 
@@ -89,7 +89,7 @@ describe('view helpers', () => {
     expect(quickPromptsFor(inGame).map(prompt => prompt.id)).toEqual(['augment', 'live']);
     expect(quickPromptsFor({ ...inGame, game: { ...aram, gameMode: 'CLASSIC' } }).map(prompt => prompt.id)).toEqual(['live']);
     expect(quickPromptsFor(initialState())).toHaveLength(5);
-    expect(quickPromptText('augment', inGame)).toEqual({ text: 'Peguei o aprimoramento [aprimoramento]. Ajuste minha build para ele.', complete: false });
+    expect(quickPromptText('augment', inGame)).toEqual({ text: 'Peguei o aprimoramento [aprimoramento]. Como aproveitar ele?', complete: false });
   });
 
   it('shows the skill order and applies spells only in champion select', () => {

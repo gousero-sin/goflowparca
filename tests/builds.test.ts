@@ -87,6 +87,34 @@ describe('composeSuggestion', () => {
     expect(suggestion.samples.items).toBeUndefined();
   });
 
+  it('takes every part from OP.GG when it answers, over the local statistics', () => {
+    const index = new StatsIndex(games(12, () => ahri()));
+    const opgg = {
+      games: 52000, position: 'MIDDLE' as const,
+      runes: { primaryStyleId: 8200, subStyleId: 8300, perks: [8229, 8226, 8210, 8237, 8345, 8347, 5008, 5008, 5011], games: 9000, wins: 4700 },
+      spells: { ids: [4, 12], games: 30000, wins: 15500 },
+      starting: { ids: [1056, 2003, 2003], games: 20000, wins: 10200 },
+      core: { ids: [6655, 4645, 3089], games: 4000, wins: 2200 },
+      boots: { ids: [3020], games: 25000, wins: 13000 },
+      later: [{ ids: [3157], games: 900, wins: 500 }],
+      skills: { start: ['Q', 'W', 'E'] as Array<'Q' | 'W' | 'E'>, max: ['Q', 'W', 'E'] as Array<'Q' | 'W' | 'E'>, games: 30000, wins: 15600 },
+      summary: null, counters: { weak: [], strong: [] },
+    };
+    const suggestion = composeSuggestion(context, inputs(index, { opgg }));
+    expect(suggestion.sources).toEqual({ runes: 'opgg', spells: 'opgg', items: 'opgg', skills: 'opgg' });
+    expect(suggestion.plan.runes?.primary.map(ref => ref.name)).toEqual(['Cometa Arcano', 'Faixa de Fluxo de Mana', 'Transcendência', 'Chamuscar']);
+    expect(suggestion.plan.spells?.map(ref => ref.name)).toEqual(['Flash', 'Teleporte']);
+    expect(suggestion.plan.items?.map(block => [block.block, block.items.map(ref => ref.id)])).toEqual([
+      ['Itens iniciais', [1056, 2003, 2003]], ['Core', [6655, 4645, 3089]], ['Botas', [3020]], ['Situacionais', [3157]],
+    ]);
+    expect(suggestion.plan.skills).toEqual({ start: ['Q', 'W', 'E'], max: ['Q', 'W', 'E'] });
+    expect(suggestion.samples.items).toEqual({ games: 4000, wins: 2200 });
+    expect(suggestion.alternatives.runes[0]).toMatchObject({ source: 'opgg', primaryStyleId: 8200 });
+    expect(suggestion.alternatives.runes[1]).toMatchObject({ source: 'stats', primaryStyleId: 8100 }); // Local stats stay as an option.
+    expect(suggestion.alternatives.core[0].items).toEqual([6655, 4645, 3089]);
+    expect(suggestion.note).toContain('OP.GG: 52.000 partidas');
+  });
+
   it('ranks the champion\'s augments in ARAM: Desordem', () => {
     const index = new StatsIndex(games(10, i => ahri({ au: i < 7 ? [10] : [20], w: i < 6 ? 1 : 0, pos: undefined, opp: undefined }), { q: 2400, mode: 'KIWI', m: 12 }));
     const suggestion = composeSuggestion({ ...context, group: 'mayhem', position: null, opponentId: null }, inputs(index));
@@ -109,10 +137,10 @@ describe('composeSuggestion', () => {
   it('tells the assistant the numbers behind the build', () => {
     const index = new StatsIndex(games(12, () => ahri()));
     const text = describeSuggestion(composeSuggestion(context, inputs(index)));
-    expect(text).toContain('[Build estatística do Parça — Ahri em Ranqueada (MIDDLE), 12 partidas locais, 100% de vitória, patch 16.20]');
+    expect(text).toContain('[Build do Parça — Ahri em Ranqueada (MIDDLE), 12 partidas locais, 100% de vitória, patch 16.20]');
     expect(text).toContain('Runas — estatística local (12 jogos, 100%): Eletrocutar, Gosto de Sangue');
     expect(text).toContain('Itens — estatística local (12 jogos, 100%): Itens iniciais: Anel de Doran → Poção de Vida → Poção de Vida; Core: Eco de Luden → Ampulheta de Zhonya → Capuz da Morte de Rabadon');
-    expect(text).toContain('bloco leagueparca completo');
+    expect(text).toContain('não a troque');
   });
 });
 

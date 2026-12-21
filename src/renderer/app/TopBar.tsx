@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessageSquare, Pin, Search, Settings2, UserRound } from 'lucide-react';
+import { FlowMotion, NCInput } from 'goflow-core';
 import type { AppState, SearchResult } from '../../shared/contracts';
 import { formatClock } from '../../shared/format';
 import { dockTitle } from '../view-model';
@@ -7,7 +8,7 @@ import { api, useRun } from './api';
 import { brandAssets } from './assets';
 import { ChampionIcon, ProfileIcon } from './game';
 import { useRouter } from './router';
-import { IconButton, Toggle } from './ui';
+import { Button, IconButton, Toggle } from './ui';
 
 function SearchBox() {
   const { go } = useRouter();
@@ -49,7 +50,7 @@ function SearchBox() {
   return (
     <div className="search">
       <Search size={16} />
-      <input ref={input} value={query} placeholder="Campeão ou Nome#TAG" aria-label="Pesquisar campeões ou invocadores"
+      <NCInput ref={input} value={query} placeholder="Campeão ou Nome#TAG" aria-label="Pesquisar campeões ou invocadores"
         onChange={event => { setQuery(event.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={event => {
@@ -60,13 +61,13 @@ function SearchBox() {
         }} />
       <kbd>Ctrl K</kbd>
       {open && options.length > 0 && (
-        <div className="search-results" role="listbox">
+        <FlowMotion preset="rise" className="search-results" role="listbox">
           {options.map((option, index) => (
             <button key={option.key} type="button" role="option" aria-selected={index === selected} className="search-item" onMouseDown={() => pick(index)}>
               {option.icon}<span>{option.label}</span><small>{option.hint}</small>
             </button>
           ))}
-        </div>
+        </FlowMotion>
       )}
     </div>
   );
@@ -90,13 +91,12 @@ export function TopBar({ state, chatOpen, unread, onToggleChat }: { state: AppSt
       <SearchBox />
       <span className="topbar-spacer" />
       <span className="status-pill" data-state={state.client} title={state.patch ? `Patch ${state.patch}` : undefined}><i />{statusText(state)}</span>
-      <label className="status-pill" title="Aceita as partidas encontradas. Fica salvo.">
-        <Toggle checked={state.autoaccept} onChange={value => run(() => api.setAutoaccept(value))} />
-        <b>Autoaccept</b>
-      </label>
-      <button type="button" className={`btn btn--sm ${chatOpen ? 'btn--primary' : 'btn--gold-outline'}`} onClick={onToggleChat} title="Conversar com o Parça (GPT-6 Luna)">
-        <MessageSquare size={14} />Parça{unread && !chatOpen && <span className="live-dot" style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--pink)' }} />}
-      </button>
+      <span className="status-pill status-pill--switch" title="Aceita as partidas encontradas. Fica salvo.">
+        <Toggle checked={state.autoaccept} onChange={value => run(() => api.setAutoaccept(value))} label="Autoaccept" />
+      </span>
+      <Button size="sm" variant={chatOpen ? 'primary' : 'accent-outline'} icon={<MessageSquare size={14} />} onClick={onToggleChat} title="Conversar com o Parça (GPT-6 Luna)">
+        Parça{unread && !chatOpen && <span className="live-dot" aria-label="mensagem nova" />}
+      </Button>
       {state.summoner && (
         <button type="button" className="summoner-chip" onClick={() => go({ page: 'profile' })} title="Seu perfil">
           <ProfileIcon id={state.summoner.iconId ?? null} size={26} />

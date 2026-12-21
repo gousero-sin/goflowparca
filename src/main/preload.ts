@@ -31,6 +31,7 @@ const api: LeagueParcaApi = {
   getChampions: group => invoke('data:champions', group),
   getChampion: (championId, group, position) => invoke('data:champion', championId, group, position),
   getTierList: (group, position) => invoke('data:tierlist', group, position),
+  getPickSuggestions: () => invoke('data:picks'),
   getAugments: (group, championId) => invoke('data:augments', group, championId ?? null),
   getLibrary: () => invoke('library:list'),
   deleteSavedBuild: id => invoke('library:delete', id),

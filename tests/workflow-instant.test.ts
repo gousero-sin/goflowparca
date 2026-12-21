@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AppWorkflow, autoBuildPrompt, mergePlans, type Suggestions } from '../src/main/workflow';
+import { AppWorkflow, autoBuildPrompt, type Suggestions } from '../src/main/workflow';
 import type { QueueSnapshot } from '../src/main/lcu/queue-controller';
 import { emptyDetails, type BuildPart, type BuildPlan, type BuildSuggestion, type ChampSelectInfo, type GameInfo } from '../src/shared/contracts';
 
@@ -26,7 +26,6 @@ function suggestionFor(champion: string, championId: number, key: string, extra:
 function fixture(options: { reply?: string; suggestion?: (pick: ChampSelectInfo) => Partial<BuildSuggestion> } = {}) {
   const calls: string[] = [];
   const prompts: string[] = [];
-  const saved: BuildPlan[] = [];
   const outcomes: Array<[string, boolean]> = [];
   let listener: (value: QueueSnapshot) => void = () => undefined;
   const queue = {
@@ -51,10 +50,9 @@ function fixture(options: { reply?: string; suggestion?: (pick: ChampSelectInfo)
       calls.push(`suggest:${pick.champion}`);
       return suggestionFor(pick.champion!, pick.championId!, `${pick.sessionKey}:${pick.championId}`, options.suggestion?.(pick));
     },
-    describe: suggestion => `[Build estatística do Parça — ${suggestion.champion}]`,
+    describe: suggestion => `[Build do Parça — ${suggestion.champion}]`,
     withRunes: async (suggestion, index) => ({ ...suggestion, plan: { ...suggestion.plan, runes: { primary: [{ name: `Página ${index}` }], secondary: [], shards: [] } }, applied: { ...suggestion.applied, runes: false } }),
     withCore: async suggestion => suggestion,
-    save: async (_suggestion, plan) => { saved.push(plan); return 'lib-1'; },
     recordOutcome: async (id, win) => { outcomes.push([id, win]); },
     markUsed: async () => undefined,
   };
@@ -66,7 +64,7 @@ function fixture(options: { reply?: string; suggestion?: (pick: ChampSelectInfo)
     ...emptyDetails(), phase: 'ChampSelect', game: mayhem,
     champSelect: { champion: 'Ahri', championId: 103, position: null, allies: [], enemies: [], complete: false, sessionKey: '777', locked: true, ...value },
   });
-  return { workflow, calls, prompts, saved, outcomes, pick, emit: (client: QueueSnapshot['client']) => listener({ client, queues: [], selectedQueueId: 2400, autoaccept: true, error: null }) };
+  return { workflow, calls, prompts, outcomes, pick, emit: (client: QueueSnapshot['client']) => listener({ client, queues: [], selectedQueueId: 2400, autoaccept: true, error: null }) };
 }
 
 describe('instant build in champion select', () => {
@@ -97,25 +95,24 @@ describe('instant build in champion select', () => {
     expect(calls.at(-1)).toBe('apply:items:Ahri');
   });
 
-  it('when the lineup closes, the assistant checks it with the numbers; its build is imported and saved', async () => {
-    const { workflow, calls, prompts, saved, pick } = fixture();
+  it('when the lineup closes, the assistant only gives tips: a build in its reply never replaces or imports anything', async () => {
+    const { workflow, calls, prompts, pick } = fixture();
     pick({ complete: true });
-    await vi.waitFor(() => expect(saved).toHaveLength(1));
-    await vi.waitFor(() => expect(calls.at(-1)).toBe('apply:items:Ahri'));
+    await vi.waitFor(() => expect(workflow.getState().messages.some(message => message.role === 'assistant')).toBe(true));
     expect(prompts[0]).toContain(autoBuildPrompt);
-    expect(prompts[0]).toContain('[Build estatística do Parça — Ahri]');
-    expect(calls).toEqual(['suggest:Ahri', 'apply:runes:Ahri', 'apply:spells:Ahri', 'apply:items:Ahri', 'ask', 'apply:items:Ahri']);
+    expect(prompts[0]).toContain('[Build do Parça — Ahri]');
+    expect(calls).toEqual(['suggest:Ahri', 'apply:runes:Ahri', 'apply:spells:Ahri', 'apply:items:Ahri', 'ask']);
     const suggestion = workflow.getState().suggestion!;
-    expect(suggestion).toMatchObject({ verified: true, libraryId: 'lib-1', sources: { runes: 'stats', items: 'luna' } });
-    expect(suggestion.plan.items).toEqual([{ block: 'Core', items: [{ name: 'Ampulheta de Zhonya', id: 3157 }] }]);
-    expect(saved[0].runes).toEqual(suggestion.plan.runes);
+    expect(suggestion).toMatchObject({ verified: false, sources: { runes: 'stats', items: 'stats' } });
+    expect(suggestion.plan.items).toEqual([{ block: 'Core', items: [{ name: 'Eco de Luden', id: 6655 }] }]);
+    expect(workflow.currentGamePlan()).toEqual(suggestion.plan);
   });
 
-  it('keeps a build already verified for this matchup without asking again', async () => {
+  it('asks for tips even when the build came from a saved matchup', async () => {
     const { workflow, calls, pick } = fixture({ suggestion: () => ({ verified: true, libraryId: 'lib-7' }) });
     pick({ complete: true });
-    await vi.waitFor(() => expect(workflow.getState().messages.some(message => message.text.includes('já verificada'))).toBe(true));
-    expect(calls).not.toContain('ask');
+    await vi.waitFor(() => expect(calls).toContain('ask'));
+    expect(workflow.getState().messages.some(message => message.text.includes('já verificada'))).toBe(false);
   });
 
   it('scores the saved build with the result of the match', async () => {
@@ -154,15 +151,5 @@ describe('instant build in champion select', () => {
     emit('in-game');
     await expect(workflow.applySuggestion('runes')).rejects.toThrow('seleção de campeões');
     await expect(workflow.applySuggestion('masteries')).rejects.toThrow('inválida');
-  });
-});
-
-describe('mergePlans', () => {
-  it('replaces only the parts the assistant gave and says which changed', () => {
-    const base = suggestionFor('Ahri', 103, 'k').plan;
-    const merged = mergePlans(base, { champion: 'Ahri', spells: base.spells, items: [{ block: 'Core', items: [{ name: 'Zhonya' }] }] });
-    expect(merged.changed).toEqual(['items']);
-    expect(merged.plan.runes).toBe(base.runes);
-    expect(merged.skills).toBe(false);
   });
 });

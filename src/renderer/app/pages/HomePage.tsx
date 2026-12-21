@@ -6,7 +6,7 @@ import { api, useQuery } from '../api';
 import { ChampionIcon, ProfileIcon } from '../game';
 import { QueuePanel } from '../QueuePanel';
 import { useRouter } from '../router';
-import { Button, Card, Empty, ErrorNote, Loading, SourceBadge, WinRate } from '../ui';
+import { Button, Card, Empty, ErrorNote, Loading, Page, SourceBadge, WinRate } from '../ui';
 import { MatchRow, PageHead, RankCards } from './parts';
 
 export function StatsCard({ state }: { state: AppState }) {
@@ -52,12 +52,12 @@ export function HomePage({ state }: { state: AppState }) {
   const online = state.client !== 'offline';
   const profile = useQuery(online ? 'profile:me' : null, () => api.getProfile(), 30_000);
   return (
-    <div className="page">
+    <Page>
       <PageHead title={state.summoner ? `E aí, ${state.summoner.name}!` : 'LeagueParça'} description="Builds na hora, Autoaccept, Parça ao vivo em partida e revisão no fim — com estatísticas do seu próprio cliente e a IA pesquisando as fontes atuais." />
       <div className="home-grid">
         <div className="grid">
           <QueuePanel state={state} />
-          <Card title="Partidas recentes" extra={profile.data ? <button type="button" className="btn btn--ghost btn--sm" onClick={() => go({ page: 'profile' })}>Ver perfil</button> : undefined}>
+          <Card title="Partidas recentes" extra={profile.data ? <Button variant="ghost" size="sm" onClick={() => go({ page: 'profile' })}>Ver perfil</Button> : undefined}>
             {!online && <Empty title="Cliente fechado">Abra o League para ver suas partidas.</Empty>}
             {online && profile.loading && <Loading lines={4} />}
             {online && profile.error && <ErrorNote text={profile.error} onRetry={profile.reload} />}
@@ -68,7 +68,7 @@ export function HomePage({ state }: { state: AppState }) {
         </div>
         <div className="grid">
           {profile.data && (
-            <Card>
+            <Card pad>
               <div className="grid">
                 <div className="profile-mini">
                   <ProfileIcon id={profile.data.iconId} size={56} />
@@ -85,6 +85,6 @@ export function HomePage({ state }: { state: AppState }) {
           <RecentBuilds />
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

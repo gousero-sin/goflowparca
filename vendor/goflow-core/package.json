@@ -1,7 +1,7 @@
 {
   "name": "goflow-core",
-  "version": "2.0.0",
-  "description": "GoFlowOS 2.0 — design system aquático Surface/Abyss para React",
+  "version": "2.3.1",
+  "description": "GoFlowOS 2.3.1 — sistema visual neochinês aquático, jade, porcelana e liquid glass para React",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -18,6 +18,7 @@
     "dist",
     "media",
     "README.md",
+    "2.0NC_Update.md",
     "BRAND_2.0.md"
   ],
   "peerDependencies": {

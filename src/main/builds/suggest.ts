@@ -1,7 +1,8 @@
 import { positions, type AugmentStat, type BuildPlan, type BuildRef, type BuildSource, type BuildSuggestion, type ChampSelectInfo, type GameInfo, type ItemPathOption, type Position, type QueueGroup, type RuneOption, type Sample, type SavedBuild, type SuggestionPart } from '../../shared/contracts';
-import { buildPool, groupLabels, hasAugments, hasPositions, queueGroup } from '../../shared/queues';
+import { buildPool, groupLabels, hasAugments, hasPositions, positionLabels, queueGroup } from '../../shared/queues';
 import { percent, winRate } from '../../shared/stats-math';
 import type { GameDataFile } from '../data/game-data';
+import type { OpggBuild, OpggPick } from './opgg';
 import { augmentSamples, best, itemPaths, ranked, runePages, sampleOf, skillOrders, spellPairs, startingSets, type Entry, type ItemInfo, type StatsIndex } from '../stats/aggregate';
 
 export type SuggestContext = {
@@ -24,6 +25,8 @@ export type SuggestInputs = {
   riot: RiotPage[];
   library: { build: SavedBuild; score: number } | null;
   minGames: number;
+  /** OP.GG's build for this champion, mode and lane: the main source when it answers. */
+  opgg?: OpggBuild | null;
 };
 
 const flash = 4;
@@ -82,13 +85,18 @@ function itemBlocks(paths: { starting: ItemPathOption | null; core: ItemPathOpti
 
 const same = (a: RuneOption, b: RuneOption) => a.primaryStyleId === b.primaryStyleId && a.subStyleId === b.subStyleId && a.perks[0] === b.perks[0];
 
+const sampleOfPick = (pick: { games: number; wins: number }): Sample => ({ games: pick.games, wins: pick.wins });
+const pathOf = (pick: OpggPick): ItemPathOption => ({ items: pick.ids, sample: sampleOfPick(pick) });
+
 /**
- * The build for a champion in this matchup, Blitz-style but from local data: statistics of the
- * champion (in this lane, against this opponent when there are enough games), then Riot's recommended
- * pages, then a build the Parça verified before for this matchup, which wins when it exists and does not lose.
+ * The build for a champion in this matchup: OP.GG's build for the mode and lane first; where OP.GG has
+ * nothing (no answer, Arena), statistics of the champion from local games (in this lane, against this
+ * opponent when there are enough games), then Riot's recommended pages, then the mode's defaults.
+ * A saved build for this matchup, when given, wins part by part.
  */
 export function composeSuggestion(context: SuggestContext, inputs: SuggestInputs): BuildSuggestion {
   const { index, data, items, riot, library, minGames } = inputs;
+  const opgg = inputs.opgg ?? null;
   const names = new Names(data);
   const pool = buildPool(context.group);
   const lane = hasPositions(context.group) ? context.position : null;
@@ -102,19 +110,25 @@ export function composeSuggestion(context: SuggestContext, inputs: SuggestInputs
   const samples: BuildSuggestion['samples'] = { champion: sampleOf(base) };
   const plan: BuildPlan = { champion: context.champion };
   const notes: string[] = [];
+  if (opgg?.games) notes.push(`OP.GG${opgg.position && opgg.position !== lane ? ` (${positionLabels[opgg.position]})` : ''}: ${opgg.games.toLocaleString('pt-BR')} partidas`);
   if (focused === versus && context.opponent) notes.push(`contra ${context.opponent}: ${versus.length} partidas`);
 
   // Runes
-  const statRunes = runePages(focused);
-  const riotRunes = riot.filter(page => !statRunes.some(option => same(option, page)));
+  const opggRunes: RuneOption | null = opgg?.runes
+    ? { primaryStyleId: opgg.runes.primaryStyleId, subStyleId: opgg.runes.subStyleId, perks: opgg.runes.perks, sample: sampleOfPick(opgg.runes), source: 'opgg' }
+    : null;
+  const statRunes = runePages(focused).filter(option => !opggRunes || !same(option, opggRunes));
+  const riotRunes = riot.filter(page => !statRunes.some(option => same(option, page)) && (!opggRunes || !same(opggRunes, page)));
   const runeChoice = statRunes[0] && statRunes[0].sample!.games >= minGames ? statRunes[0] : null;
-  if (runeChoice) { plan.runes = runesPlan(runeChoice, names); sources.runes = 'stats'; samples.runes = runeChoice.sample!; }
+  if (opggRunes) { plan.runes = runesPlan(opggRunes, names); sources.runes = 'opgg'; samples.runes = opggRunes.sample!; }
+  else if (runeChoice) { plan.runes = runesPlan(runeChoice, names); sources.runes = 'stats'; samples.runes = runeChoice.sample!; }
   else if (riot[0]) { plan.runes = runesPlan(riot[0], names); sources.runes = 'riot'; }
 
   // Spells
   const pairs = spellPairs(focused);
   const pair = best(pairs);
-  if (pair && pair.sample.games >= minGames) { plan.spells = pair.spells.map(names.spell); sources.spells = 'stats'; samples.spells = pair.sample; }
+  if (opgg?.spells && opgg.spells.ids.length === 2) { plan.spells = opgg.spells.ids.map(names.spell); sources.spells = 'opgg'; samples.spells = sampleOfPick(opgg.spells); }
+  else if (pair && pair.sample.games >= minGames) { plan.spells = pair.spells.map(names.spell); sources.spells = 'stats'; samples.spells = pair.sample; }
   else if (riot.find(page => page.spells)?.spells) { plan.spells = riot.find(page => page.spells)!.spells!.map(names.spell); sources.spells = 'riot'; }
   else {
     const fallback = defaultSpells(context.group, lane);
@@ -127,7 +141,12 @@ export function composeSuggestion(context: SuggestContext, inputs: SuggestInputs
   const enough = Math.max(3, Math.ceil(minGames / 2));
   const core = best(paths.core);
   const coreChoice = core && core.sample.games >= enough ? core : null;
-  if (coreChoice) {
+  if (opgg?.core) {
+    const situational = opgg.later.slice(0, 5).map(pathOf);
+    plan.items = itemBlocks({ starting: opgg.starting ? pathOf(opgg.starting) : null, core: pathOf(opgg.core), boots: opgg.boots ? pathOf(opgg.boots) : null, situational }, names);
+    sources.items = 'opgg';
+    samples.items = sampleOfPick(opgg.core);
+  } else if (coreChoice) {
     const startChoice = best(starting);
     const bootsChoice = paths.boots[0] && paths.boots[0].sample.games >= Math.max(2, focused.length * 0.25) ? paths.boots[0] : null;
     const situational = paths.situational.filter(option => !coreChoice.items.includes(option.items[0]) && option.sample.games >= 2).slice(0, 4);
@@ -138,7 +157,8 @@ export function composeSuggestion(context: SuggestContext, inputs: SuggestInputs
 
   // Skills
   const order = skillOrders(focused)[0];
-  if (order && order.sample.games >= enough) { plan.skills = { start: order.start, max: order.max }; sources.skills = 'stats'; samples.skills = order.sample; }
+  if (opgg?.skills) { plan.skills = { start: opgg.skills.start, max: opgg.skills.max }; sources.skills = 'opgg'; samples.skills = sampleOfPick(opgg.skills); }
+  else if (order && order.sample.games >= enough) { plan.skills = { start: order.start, max: order.max }; sources.skills = 'stats'; samples.skills = order.sample; }
 
   // A build verified for this matchup wins, part by part.
   let libraryId: string | null = null;
@@ -170,8 +190,8 @@ export function composeSuggestion(context: SuggestContext, inputs: SuggestInputs
     plan, sources, samples, patch: index.patchWindow(pool)[0] ?? data.patch,
     augments,
     alternatives: {
-      runes: [...statRunes, ...riotRunes.slice(0, 2)],
-      core: paths.core.slice(0, 4),
+      runes: [...(opggRunes ? [opggRunes] : []), ...statRunes, ...riotRunes.slice(0, 2)],
+      core: [...(opgg?.core ? [pathOf(opgg.core)] : []), ...paths.core.filter(option => !opgg?.core || option.items.join() !== opgg.core.ids.join())].slice(0, 4),
       boots: paths.boots.slice(0, 3),
       starting: starting.slice(0, 3),
       situational: paths.situational.slice(0, 8),
@@ -203,20 +223,20 @@ export function withCore(suggestion: BuildSuggestion, option: ItemPathOption, na
 }
 
 const sampleText = (sample: Sample | undefined) => (sample ? ` (${sample.games} jogos, ${percent(winRate(sample), 0)})` : '');
-const sourceText: Record<BuildSource, string> = { stats: 'estatística local', riot: 'recomendação da Riot', library: 'biblioteca do Parça', luna: 'verificada pelo Parça', default: 'padrão do modo' };
+const sourceText: Record<BuildSource, string> = { opgg: 'OP.GG', stats: 'estatística local', riot: 'recomendação da Riot', library: 'biblioteca do Parça', luna: 'verificada pelo Parça', default: 'padrão do modo' };
 
-/** What the assistant gets with the lineup: the numbers behind the build, to confirm or adjust. */
+/** What the assistant gets with the lineup: the build in use and the numbers behind it, as context for tips. */
 export function describeSuggestion(suggestion: BuildSuggestion): string {
   const plan = suggestion.plan;
   const champion = suggestion.samples.champion;
-  const lines = [`[Build estatística do Parça — ${suggestion.champion} em ${groupLabels[suggestion.group]}${suggestion.position ? ` (${suggestion.position})` : ''}${champion?.games ? `, ${champion.games} partidas locais, ${percent(winRate(champion), 0)} de vitória` : ', poucas partidas locais'}${suggestion.patch ? `, patch ${suggestion.patch}` : ''}]`];
+  const lines = [`[Build do Parça — ${suggestion.champion} em ${groupLabels[suggestion.group]}${suggestion.position ? ` (${suggestion.position})` : ''}${champion?.games ? `, ${champion.games} partidas locais, ${percent(winRate(champion), 0)} de vitória` : ', poucas partidas locais'}${suggestion.patch ? `, patch ${suggestion.patch}` : ''}]`];
   if (plan.runes) lines.push(`Runas — ${sourceText[suggestion.sources.runes ?? 'stats']}${sampleText(suggestion.samples.runes)}: ${[...plan.runes.primary, ...plan.runes.secondary].map(ref => ref.name).join(', ')}`);
   if (plan.spells) lines.push(`Feitiços — ${sourceText[suggestion.sources.spells ?? 'stats']}${sampleText(suggestion.samples.spells)}: ${plan.spells.map(ref => ref.name).join(' + ')}`);
   if (plan.items) lines.push(`Itens — ${sourceText[suggestion.sources.items ?? 'stats']}${sampleText(suggestion.samples.items)}: ${plan.items.map(block => `${block.block}: ${block.items.map(ref => ref.name).join(' → ')}`).join('; ')}`);
   if (plan.skills) lines.push(`Habilidades — ${sourceText[suggestion.sources.skills ?? 'stats']}${sampleText(suggestion.samples.skills)}: máx. ${['R', ...plan.skills.max].join(' > ')}, início ${plan.skills.start.join(', ')}`);
   if (suggestion.augments.length) lines.push(`Aprimoramentos mais fortes com ${suggestion.champion}: ${suggestion.augments.slice(0, 6).map(augment => `${augment.name}${sampleText(augment.sample)}`).join('; ')}`);
   if (suggestion.note) lines.push(`Nota: ${suggestion.note}`);
-  lines.push('Use estes números como base: confirme o que vale contra esta escalação, ajuste o que não vale e termine com o bloco leagueparca completo (runes, spells, skills e items).');
+  lines.push('Esta build já foi importada e é a da partida: não a troque; use-a como base das dicas.');
   return lines.join('\n');
 }
 

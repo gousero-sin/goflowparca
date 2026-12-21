@@ -6,14 +6,14 @@ import { compact, kdaRatio, kdaText } from '../../view-model';
 import { api, useGameIndex, useQuery } from '../api';
 import { AugmentIcon, ChampionIcon, championName, ItemsRow, PerkIcon, SpellIcon } from '../game';
 import { useRouter } from '../router';
-import { Card, Empty, ErrorNote, Loading } from '../ui';
+import { Badge, Button, Card, Empty, ErrorNote, Glass, Loading, Page } from '../ui';
 import { LineChart, PageHead } from './parts';
 
 function TeamTable({ team, detail, maxDamage }: { team: MatchDetail['teams'][number]; detail: MatchDetail; maxDamage: number }) {
   const minutes = Math.max(1, detail.duration / 60);
   const mine = team.players.some(player => player.isMe);
   return (
-    <section className="card" style={{ overflow: 'hidden' }}>
+    <Card className="score-card">
       <div className="team-head">
         <span className={team.win ? 'up' : 'down'}>{team.win ? 'Vitória' : 'Derrota'}</span>
         <span className="faint">{mine ? 'Seu time' : 'Time inimigo'} · {team.kills} abates · {compact(team.gold)} de ouro</span>
@@ -26,7 +26,7 @@ function TeamTable({ team, detail, maxDamage }: { team: MatchDetail['teams'][num
           </tbody>
         </table>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -41,7 +41,7 @@ function PlayerRow({ player, minutes, maxDamage }: { player: MatchPlayer; minute
             <span className="row" style={{ gap: 3 }}>{player.spells.map((spell, slot) => <SpellIcon key={slot} id={spell} size={16} />)}{player.keystone && <PerkIcon id={player.keystone} size={16} />}</span>
             <span style={{ fontWeight: 650 }}>{player.name ?? championName(index, player.championId)}</span>
           </span>
-          {player.badge && <span className="badge badge--gold">{player.badge}</span>}
+          {player.badge && <Badge tone="gold">{player.badge}</Badge>}
         </span>
       </td>
       <td><b>{kdaText(player.kills, player.deaths, player.assists)}</b><br /><span className="faint">{kdaRatio(player.kills, player.deaths, player.assists)}</span></td>
@@ -62,7 +62,7 @@ export function MatchDetailContent({ detail }: { detail: MatchDetail }) {
   const maxDamage = Math.max(1, ...detail.teams.flatMap(team => team.players.map(player => player.damage)));
   return (
     <>
-      <div className={`match-head${win ? ' is-win' : ''}`}>
+      <Glass className={`match-head${win ? ' is-win' : ''}`} interactive>
         {me && <ChampionIcon id={me.championId} size={56} ring={win ? 'gold' : 'red'} />}
         <div>
           <h1>{detail.remake ? 'Partida refeita' : win ? 'Vitória' : 'Derrota'}{me && <span className="faint" style={{ fontWeight: 600, fontSize: 16 }}> · {championName(index, me.championId)}{me.position ? ` (${positionLabels[me.position]})` : ''}</span>}</h1>
@@ -73,14 +73,14 @@ export function MatchDetailContent({ detail }: { detail: MatchDetail }) {
           <div className="stat"><b>{me.cs}</b><small>CS</small></div>
           <div className="stat"><b>{compact(me.damage)}</b><small>Dano</small></div>
         </div>}
-      </div>
+      </Glass>
       {detail.accolades.length > 0 && (
         <div className="accolades">{detail.accolades.map(item => <div key={item.key} className="accolade"><b>{item.title}</b><span>{item.text}</span></div>)}</div>
       )}
       <div className="scoreboard">{detail.teams.map(team => <TeamTable key={team.teamId} team={team} detail={detail} maxDamage={maxDamage} />)}</div>
       {detail.timeline && (
         <div className="build-grid" style={{ marginTop: 14 }}>
-          <Card title="Ouro por minuto" extra={<span className="legend"><span><i style={{ background: 'var(--gold)' }} />Você</span>{detail.timeline.opponentGold && <span><i style={{ background: 'var(--red)' }} />Oponente de rota</span>}</span>}>
+          <Card title="Ouro por minuto" extra={<span className="legend"><span><i style={{ background: 'var(--accent)' }} />Você</span>{detail.timeline.opponentGold && <span><i style={{ background: 'var(--red)' }} />Oponente de rota</span>}</span>}>
             <LineChart series={[{ values: detail.timeline.gold, className: 'me' }, ...(detail.timeline.opponentGold ? [{ values: detail.timeline.opponentGold, className: 'them' }] : [])]} />
           </Card>
           <Card title="Diferença de ouro do time" extra={<span className="legend"><span><i style={{ background: 'var(--turq)' }} />À frente</span><span><i style={{ background: 'var(--red)' }} />Atrás</span></span>}>
@@ -94,7 +94,7 @@ export function MatchDetailContent({ detail }: { detail: MatchDetail }) {
             <div className="matchup-list">
               {detail.deaths.map((death, position) => (
                 <div key={position} className="matchup">
-                  <span className="badge">{formatClock(death.time)}</span>
+                  <Badge>{formatClock(death.time)}</Badge>
                   {death.killer ? <><ChampionIcon id={death.killer} size={26} /><span>{championName(index, death.killer)}</span></> : <span className="muted">Torre ou tropa</span>}
                   {death.assists.length > 0 && <small>com {death.assists.map(id => championName(index, id)).join(', ')}</small>}
                 </div>
@@ -124,12 +124,12 @@ export function GamePage({ gameId, puuid }: { gameId: number; puuid?: string }) 
   const detail = useQuery(`game:${gameId}:${puuid ?? ''}`, () => api.getMatch(gameId, puuid), 300_000);
   const { back } = useRouter();
   return (
-    <div className="page">
+    <Page>
       <PageHead title="Detalhes da partida" crumbs={['Perfil', 'Partida']} />
       {detail.loading && <Loading lines={5} />}
-      {detail.error && <><ErrorNote text={detail.error} onRetry={detail.reload} /><button type="button" className="btn btn--ghost" onClick={back}>Voltar</button></>}
+      {detail.error && <><ErrorNote text={detail.error} onRetry={detail.reload} /><Button variant="ghost" onClick={back}>Voltar</Button></>}
       {detail.data && <MatchDetailContent detail={detail.data} />}
       {!detail.loading && !detail.error && !detail.data && <Empty title="Partida indisponível" />}
-    </div>
+    </Page>
   );
 }

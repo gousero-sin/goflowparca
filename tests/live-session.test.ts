@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LivePlan } from '../src/main/live/live-coach';
 import type { LiveGame, LivePlayer } from '../src/main/live/live-game';
-import { augmentPrompt, buildPrompt, deathPrompt, liveSummary, LiveSession, screenPrompt, statusText, tipText } from '../src/main/live/live-session';
+import { augmentPrompt, deathPrompt, liveSummary, LiveSession, screenPrompt, statusText, tipText } from '../src/main/live/live-session';
 import { defaultSettings, type AppSettings, type BuildPlan, type LiveTip } from '../src/shared/contracts';
 
 const player = (champion: string, team: string, extra: Partial<LivePlayer> = {}): LivePlayer => ({
@@ -20,11 +20,12 @@ const livePlan: LivePlan = {
 };
 const buildPlan: BuildPlan = { champion: 'Ryze', items: [{ block: 'Core', items: [{ name: 'Capuz da Morte de Rabadon' }] }] };
 
-function fixture(options: { settings?: Partial<AppSettings>; reply?: string | null; plan?: BuildPlan | null } = {}) {
+function fixture(options: { settings?: Partial<AppSettings>; reply?: string | null; plan?: BuildPlan | null; readsAugments?: boolean } = {}) {
   const tips: LiveTip[] = [];
   const asks: Array<{ prompt: string; sourceId?: string }> = [];
   const summaries: Array<string | null> = [];
   const champions: Array<string | null> = [];
+  const loads: string[] = [];
   const session = new LiveSession({
     settings: () => ({ ...defaultSettings(), ...options.settings }),
     gamePlan: () => (options.plan === undefined ? buildPlan : options.plan),
@@ -36,8 +37,10 @@ function fixture(options: { settings?: Partial<AppSettings>; reply?: string | nu
     setChampion: champion => champions.push(champion),
     modeName: () => 'Ranqueada Solo/Duo',
     log: () => undefined,
+    loadBuild: async champion => { loads.push(champion); return false; },
+    readsAugments: () => options.readsAugments === true,
   });
-  return { session, tips, asks, summaries, champions };
+  return { session, tips, asks, summaries, champions, loads };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -51,15 +54,16 @@ describe('LiveSession', () => {
     expect(champions.at(-1)).toBe('Ryze');
   });
 
-  it('never follows another champion\'s build: it asks for one for the champion being played', async () => {
-    const { session, tips, asks } = fixture({ plan: { ...buildPlan, champion: 'Ahri' } });
+  it('never follows another champion\'s build: it loads OP.GG\'s for the champion being played, never the assistant\'s', async () => {
+    const { session, tips, asks, loads } = fixture({ plan: { ...buildPlan, champion: 'Ahri' } });
     await session.update(game({ time: 20 }));
-    await vi.waitFor(() => expect(asks.map(ask => ask.prompt)).toEqual([buildPrompt(game())]));
+    await vi.waitFor(() => expect(loads).toEqual(['Ryze']));
+    expect(asks).toEqual([]);
     expect(tips).toEqual([]);
     await session.update(game({ time: 40 }));
-    expect(asks).toHaveLength(1); // One attempt a minute at most.
+    expect(loads).toHaveLength(1); // One attempt a minute at most.
     await session.update(game({ time: 90 }));
-    await vi.waitFor(() => expect(asks).toHaveLength(2));
+    await vi.waitFor(() => expect(loads).toHaveLength(2));
   });
 
   it('on death shows the item tip and one assistant tip, then waits two minutes', async () => {
@@ -86,7 +90,17 @@ describe('LiveSession', () => {
     expect(asks).toEqual([]);
   });
 
-  it('screenshots the game when ARAM: Desordem offers augments', async () => {
+  it('leaves the augments to the screen reader when it runs', async () => {
+    vi.useFakeTimers();
+    const { session, asks } = fixture({ readsAugments: true });
+    await session.update(game({ time: 20, mode: 'KIWI', map: 12, level: 1 }));
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(asks).toEqual([]);
+    expect(session.mode).toBe('KIWI');
+    expect(session.clock).toBe(20);
+  });
+
+  it('screenshots the game when ARAM: Desordem offers augments and the screen reader cannot run', async () => {
     vi.useFakeTimers();
     const { session, tips, asks } = fixture({ reply: 'Pegue Tudo por Você: combina com o Rabadon.' });
     await session.update(game({ time: 20, mode: 'KIWI', map: 12, level: 1 }));
@@ -162,8 +176,8 @@ describe('statusText', () => {
       'Próximo: Capuz da Morte de Rabadon — faltam 2600 de ouro (~130 CS (~21 waves) ou 9 abates).',
       'Última dica: Jogue com a onda.',
     ].join('\n'));
-    expect(statusText(levelUp, null, null, true)).toBe('Ryze nível 10 · 1/2/3 · 80 CS · 900 de ouro\nO Parça está montando a build desta partida…');
-    expect(statusText(game(), null, null, false)).toContain('Sem build desta partida: peça uma no chat.');
+    expect(statusText(levelUp, null, null, true)).toBe('Ryze nível 10 · 1/2/3 · 80 CS · 900 de ouro\nBuscando a build desta partida no OP.GG…');
+    expect(statusText(game(), null, null, false)).toContain('Sem build desta partida: o OP.GG não respondeu.');
     const rich = { ...game(), me: { ...game().me, gold: 4000 } };
     expect(statusText(rich, livePlan, null, false)).toContain('Dá pra fechar Capuz da Morte de Rabadon (sobram 500 de ouro).');
   });

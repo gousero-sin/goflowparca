@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Search, UserRound } from 'lucide-react';
+import { UserRound } from 'lucide-react';
 import type { AppState } from '../../../shared/contracts';
 import { kda } from '../../../shared/stats-math';
 import { api, useGameIndex, useQuery } from '../api';
 import { ChampionIcon, championName, ProfileIcon } from '../game';
 import { useRouter } from '../router';
-import { Button, Card, Empty, ErrorNote, Loading, WinRate } from '../ui';
+import { Button, Card, Empty, ErrorNote, Glass, Loading, Page, SearchField, WinRate } from '../ui';
 import { MatchRow, PageHead, RankCards } from './parts';
 
 export function ProfilePage({ state, puuid, riotId }: { state: AppState; puuid?: string; riotId?: string }) {
@@ -17,10 +17,10 @@ export function ProfilePage({ state, puuid, riotId }: { state: AppState; puuid?:
   const data = profile.data;
   const lookup = () => { const text = query.trim(); if (text.includes('#')) go({ page: 'profile', riotId: text }); };
   return (
-    <div className="page">
+    <Page>
       <PageHead crumbs={['League of Legends', 'Perfil']} actions={
         <div className="row">
-          <div className="input-icon" style={{ width: 280 }}><Search size={15} /><input className="field" placeholder="Nome#TAG" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') lookup(); }} /></div>
+          <SearchField style={{ width: 280 }} aria-label="Procurar jogador por Riot ID" placeholder="Nome#TAG" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') lookup(); }} />
           <Button onClick={lookup} disabled={!query.includes('#')}>Procurar</Button>
           {(puuid || riotId) && <Button variant="ghost" icon={<UserRound size={14} />} onClick={() => go({ page: 'profile' })}>Meu perfil</Button>}
         </div>
@@ -30,7 +30,7 @@ export function ProfilePage({ state, puuid, riotId }: { state: AppState; puuid?:
       {profile.error && <ErrorNote text={profile.error} onRetry={profile.reload} />}
       {data && (
         <>
-          <div className="profile-head">
+          <Glass className="profile-head" interactive>
             <ProfileIcon id={data.iconId} size={72} />
             <div>
               <h1>{data.name}{data.tag && <small> #{data.tag}</small>}</h1>
@@ -41,7 +41,7 @@ export function ProfilePage({ state, puuid, riotId }: { state: AppState; puuid?:
               <div className="stat"><b>{kda(data.summary.kills, data.summary.deaths, data.summary.assists).toFixed(2).replace('.', ',')}</b><small>KDA</small></div>
               <div className="stat"><b>{data.summary.csPerMin.toFixed(1).replace('.', ',')}</b><small>CS/min</small></div>
             </div>
-          </div>
+          </Glass>
           <div className="profile-grid">
             <div className="grid">
               <Card title="Classificação"><RankCards ranks={data.ranks} /></Card>
@@ -67,6 +67,6 @@ export function ProfilePage({ state, puuid, riotId }: { state: AppState; puuid?:
           </div>
         </>
       )}
-    </div>
+    </Page>
   );
 }

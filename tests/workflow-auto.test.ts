@@ -48,33 +48,37 @@ function fixture(options: { reply?: string; captureFails?: boolean; window?: str
 }
 
 const settled = (calls: string[], last: string) => vi.waitFor(() => expect(calls.at(-1)).toBe(last));
+const answers = (workflow: AppWorkflow) => workflow.getState().messages.filter(message => message.role === 'assistant').length;
 
-describe('automatic build in champion select', () => {
-  it('waits for the locked lineup, then sends the screenshot and applies runes before items', async () => {
-    const { workflow, calls, pick, efforts } = fixture();
+describe('automatic tips in champion select', () => {
+  it('waits for the locked lineup, then sends the screenshot and asks for tips', async () => {
+    const { workflow, calls, pick, efforts } = fixture({ reply: 'Jogue seguro até o nível 6.' });
     pick({ complete: false });
     expect(calls).toEqual([]);
     pick({ complete: true });
-    await settled(calls, 'apply:items');
-    expect(calls).toEqual(['capture:league', 'ask:auto:C:/tmp/select.png', 'cleanup', 'apply:runes', 'apply:items']);
+    await vi.waitFor(() => expect(answers(workflow)).toBe(1));
+    expect(calls).toEqual(['capture:league', 'ask:auto:C:/tmp/select.png', 'cleanup']);
     expect(efforts).toEqual(['low']);
     const messages = workflow.getState().messages;
-    expect(messages[0]).toEqual({ role: 'notice', text: 'Seleção completa: pedindo runas e build de Ahri (Meio) contra Zed.' });
-    expect(messages.slice(-2)).toEqual([{ role: 'notice', text: 'runes ok' }, { role: 'notice', text: 'items ok' }]);
+    expect(messages[0]).toEqual({ role: 'notice', text: 'Seleção completa: pedindo dicas de Ahri (Meio) contra Zed.' });
+    expect(messages.at(-1)).toEqual({ role: 'assistant', text: 'Jogue seguro até o nível 6.' });
   });
 
-  it('sets runes and spells before items, since both lock when the game loads', async () => {
+  it('never imports a build the assistant writes, even for my champion', async () => {
     const withSpells = 'Build pronta.\n```leagueparca\n{"champion":"Ahri","runes":{"primary":["Eletrocutar"],"secondary":["Transcendência"],"shards":[]},"items":[{"block":"Core","items":["Eco de Luden"]}],"spells":["Flash","Incendiar"]}\n```';
-    const { calls, pick } = fixture({ reply: withSpells });
+    const { workflow, calls, pick } = fixture({ reply: withSpells });
     pick({ complete: true });
-    await settled(calls, 'apply:items');
-    expect(calls.filter(call => call.startsWith('apply'))).toEqual(['apply:runes', 'apply:spells', 'apply:items']);
+    await vi.waitFor(() => expect(answers(workflow)).toBe(1));
+    await workflow.sendMessage('Build da Ahri?');
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(calls.some(call => call.startsWith('apply'))).toBe(false);
+    expect(workflow.currentGamePlan()).toBeNull();
   });
 
   it('runs once per champion select and again in the next one', async () => {
-    const { calls, pick } = fixture();
+    const { workflow, calls, pick } = fixture();
     pick({ complete: true });
-    await settled(calls, 'apply:items');
+    await vi.waitFor(() => expect(answers(workflow)).toBe(1));
     pick({ complete: true });
     pick({ complete: true });
     expect(calls.filter(call => call.startsWith('ask:'))).toHaveLength(1);
@@ -85,11 +89,11 @@ describe('automatic build in champion select', () => {
   it('still asks with the lineup data when the screenshot fails or there is no window', async () => {
     const failing = fixture({ captureFails: true });
     failing.pick({ complete: true });
-    await settled(failing.calls, 'apply:items');
+    await vi.waitFor(() => expect(answers(failing.workflow)).toBe(1));
     expect(failing.calls.slice(0, 2)).toEqual(['capture:league', 'ask:auto:no-image']);
     const noWindow = fixture({ window: null });
     noWindow.pick({ complete: true });
-    await settled(noWindow.calls, 'apply:items');
+    await vi.waitFor(() => expect(answers(noWindow.workflow)).toBe(1));
     expect(noWindow.calls[0]).toBe('ask:auto:no-image');
   });
 
@@ -104,46 +108,25 @@ describe('automatic build in champion select', () => {
     release();
     await answer;
     pick({ complete: true });
-    await settled(calls, 'apply:items');
+    await settled(calls, 'cleanup');
     expect(calls.filter(call => call.startsWith('ask:auto'))).toHaveLength(1);
   });
 
-  it('respects the settings', async () => {
+  it('respects the setting', async () => {
     const off = fixture();
     off.workflow.setSettings({ ...off.workflow.getState().settings, autoBuildInChampSelect: false });
     off.pick({ complete: true });
     await new Promise(resolve => setTimeout(resolve, 10));
     expect(off.calls).toEqual([]);
-
-    const manual = fixture();
-    manual.workflow.setSettings({ ...manual.workflow.getState().settings, importRunes: false, importSpells: false, importItems: false });
-    manual.pick({ complete: true });
-    await settled(manual.calls, 'cleanup');
-    await new Promise(resolve => setTimeout(resolve, 10));
-    expect(manual.calls.some(call => call.startsWith('apply'))).toBe(false);
-    expect(manual.workflow.getState().messages.at(-1)?.build?.champion).toBe('Ahri');
   });
 
-  it('never applies a build of another champion, even when asked during champion select', async () => {
-    const { workflow, calls, pick } = fixture({ reply: block('Yasuo') });
-    pick({ complete: false });
-    await workflow.sendMessage('E a build do Yasuo?');
-    await new Promise(resolve => setTimeout(resolve, 10));
-    expect(calls.some(call => call.startsWith('apply'))).toBe(false);
-  });
-
-  it('auto-applies a build for my champion that I asked for myself', async () => {
+  it('a build in a reply can still be applied by hand, only on a click', async () => {
     const { workflow, calls, pick } = fixture();
     pick({ complete: false });
     await workflow.sendMessage('Build da Ahri?');
-    await settled(calls, 'apply:items');
-  });
-
-  it('does not apply outside champion select', async () => {
-    const { workflow, calls, emit } = fixture();
-    emit('connected');
-    await workflow.sendMessage('Build da Ahri?');
-    await new Promise(resolve => setTimeout(resolve, 10));
     expect(calls.some(call => call.startsWith('apply'))).toBe(false);
+    const index = workflow.getState().messages.findIndex(message => message.build);
+    await workflow.applyBuild(index, 'items');
+    expect(calls.at(-1)).toBe('apply:items');
   });
 });

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Check, FolderOpen, Play, Swords, X } from 'lucide-react';
+import { FlowMotion, NCProgress } from 'goflow-core';
 import type { AppState } from '../../shared/contracts';
 import { dockDetail, dockTitle, queueControls, queueProgress, readyCheckText, startLabel } from '../view-model';
 import { api, readStorage, useRun, writeStorage } from './api';
 import { useRouter } from './router';
-import { Button, Toggle } from './ui';
+import { Button, Glass, Toggle } from './ui';
 
 const policyUrl = 'https://support.riotgames.com/en-us/riot/events/third-party-applications';
 
@@ -38,7 +39,7 @@ function Searching({ state }: { state: AppState }) {
   return (
     <div className="grid" style={{ gap: 10 }}>
       <div className="timer-line"><b>{progress.elapsed}</b>{progress.estimate && <span className="muted">estimado {progress.estimate}</span>}</div>
-      <div className={`progress${progress.overtime ? ' is-over' : ''}`}><span style={{ width: `${progress.percent}%` }} /></div>
+      <NCProgress className={`progress${progress.overtime ? ' is-over' : ''}`} label="Tempo na fila" value={progress.percent} showValue={false} />
       <Button size="sm" icon={<X size={14} />} style={{ justifySelf: 'start' }} disabled={state.clientBusy} onClick={() => run(() => api.cancelSearch())}>Cancelar busca</Button>
     </div>
   );
@@ -60,7 +61,7 @@ export function QueuePanel({ state }: { state: AppState }) {
   const run = useRun();
   const { go } = useRouter();
   return (
-    <section className="play-card">
+    <Glass className="play-card" interactive>
       <h2>{dockTitle(state)}</h2>
       <p className="status-line">{dockDetail(state)}</p>
       {state.client === 'offline' && <Button icon={<FolderOpen size={15} />} onClick={() => run(() => api.chooseLeagueDirectory())}>Escolher pasta do League</Button>}
@@ -73,11 +74,11 @@ export function QueuePanel({ state }: { state: AppState }) {
           description="Aceita toda partida encontrada, com a fila iniciada aqui ou no cliente. Fica salvo; uma partida recusada nunca é aceita." />
       </div>
       <p className="policy">Automação pode contrariar as <a href={policyUrl} target="_blank" rel="noreferrer">regras da Riot para apps de terceiros</a>.</p>
-    </section>
+    </Glass>
   );
 }
 
-/** Ready check, Blitz-style: a big popup over everything, with the time left. */
+/** Ready check: a big glass popup over everything, with the time left. */
 export function ReadyCheckModal({ state }: { state: AppState }) {
   if (state.client !== 'ready-check') return null;
   const elapsed = state.readyCheck?.timer ?? 0;
@@ -86,8 +87,8 @@ export function ReadyCheckModal({ state }: { state: AppState }) {
   const circumference = 2 * Math.PI * 42;
   const response = state.readyCheck?.response ?? 'none';
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ready-title">
-      <div className="modal">
+    <FlowMotion preset="fade" className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ready-title">
+      <FlowMotion preset="dialog"><Glass className="modal" interactive>
         <div className="ring">
           <svg viewBox="0 0 96 96"><circle className="track" cx="48" cy="48" r="42" /><circle className="fill" cx="48" cy="48" r="42" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - left / total)} /></svg>
           <b>{Math.ceil(left)}</b>
@@ -95,7 +96,7 @@ export function ReadyCheckModal({ state }: { state: AppState }) {
         <h2 id="ready-title">Partida encontrada!</h2>
         <p>{response === 'accepted' ? 'Você aceitou. Aguardando os outros jogadores…' : response === 'declined' ? 'Você recusou esta partida.' : state.autoaccept ? 'Autoaccept ligado: aceitando para você.' : state.game?.queueName ?? 'Aceite antes que o tempo acabe.'}</p>
         <ReadyButtons state={state} />
-      </div>
-    </div>
+      </Glass></FlowMotion>
+    </FlowMotion>
   );
 }

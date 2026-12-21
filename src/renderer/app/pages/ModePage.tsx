@@ -7,7 +7,7 @@ import { rarityLabels, wrClass } from '../../view-model';
 import { api, useQuery } from '../api';
 import { AugmentIcon } from '../game';
 import { useRouter } from '../router';
-import { Empty, ErrorNote, Loading, Segmented, Tabs, TierBadge, WinRate } from '../ui';
+import { Empty, ErrorNote, Loading, Page, Segmented, Tabs, TierBadge, WinRate } from '../ui';
 import { MatchRow, PageHead } from './parts';
 import { TierListContent } from './TierListPage';
 
@@ -69,12 +69,13 @@ function MyGames({ group, state }: { group: 'mayhem' | 'arena'; state: AppState 
 export function ModePage({ state, group }: { state: AppState; group: 'mayhem' | 'arena' }) {
   const [tab, setTab] = useState<'champions' | 'augments' | 'games'>('champions');
   return (
-    <div className="page" key={group}>
-      <PageHead crumbs={['League of Legends', groupLabels[group]]} title={groupLabels[group]} description={descriptions[group]} icon={group === 'mayhem' ? <Sparkles size={34} color="var(--gold)" /> : <Trophy size={34} color="var(--gold)" />} />
-      <Tabs<'champions' | 'augments' | 'games'> items={[{ id: 'champions', label: 'Campeões' }, { id: 'augments', label: 'Aprimoramentos' }, { id: 'games', label: 'Suas partidas' }]} value={tab} onChange={setTab} />
-      {tab === 'champions' && <TierListContent group={group} position={null} state={state} />}
-      {tab === 'augments' && <AugmentTiers group={group} state={state} />}
-      {tab === 'games' && <MyGames group={group} state={state} />}
-    </div>
+    <Page>
+      <PageHead crumbs={['League of Legends', groupLabels[group]]} title={groupLabels[group]} description={descriptions[group]} icon={group === 'mayhem' ? <Sparkles size={34} color="var(--accent)" /> : <Trophy size={34} color="var(--accent)" />} />
+      <Tabs<'champions' | 'augments' | 'games'> items={[{ id: 'champions', label: 'Campeões' }, { id: 'augments', label: 'Aprimoramentos' }, { id: 'games', label: 'Suas partidas' }]} value={tab} onChange={setTab}>
+        {tab === 'champions' && <TierListContent group={group} position={null} state={state} />}
+        {tab === 'augments' && <AugmentTiers group={group} state={state} />}
+        {tab === 'games' && <MyGames group={group} state={state} />}
+      </Tabs>
+    </Page>
   );
 }

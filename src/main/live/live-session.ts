@@ -7,8 +7,10 @@ import { liveView, type Benchmarks } from './live-view';
 
 type Deps = {
   settings(): AppSettings;
-  /** Build of this match, when the assistant gave one for my champion. */
+  /** Build of this match: champion select's, or one loaded by `loadBuild`. */
   gamePlan(): BuildPlan | null;
+  /** The match started without a build: load OP.GG's for my champion; false when there is none. */
+  loadBuild?(champion: string): Promise<boolean>;
   livePlan(plan: BuildPlan): Promise<LivePlan>;
   /** Short assistant request with my live state; null when it is busy or fails. */
   askLive(prompt: string, sourceId?: string): Promise<string | null>;
@@ -31,6 +33,8 @@ type Deps = {
   scouting?(): ScoutReport | null;
   /** Champion names by id, for the scouting tip. */
   championName?(id: number | null): string | null;
+  /** The augment cards are read off the screen as they appear: no guessing the moment for the assistant. */
+  readsAugments?(): boolean;
 };
 
 /** Game seconds between two assistant tips after deaths. */
@@ -40,11 +44,8 @@ const buildRetry = 60;
 
 export const deathPrompt = (killer: string | null) =>
   `[Partida ao vivo] Acabei de morrer${killer ? ` para ${killer}` : ''}. Em até 2 frases curtas, sem markdown: o que eu faço agora — compras, farm ou lutas?`;
-export const augmentPrompt = '[Escolha de aprimoramento] A imagem é a tela do meu jogo agora. Se houver aprimoramentos oferecidos, diga em até 2 frases qual combina com a minha build e por quê. Se a build mudar, termine com o bloco leagueparca com champion e items em ordem de compra.';
-export const screenPrompt = '[Olhe minha tela] A imagem é a tela do meu jogo agora. Se houver aprimoramentos escolhidos ou oferecidos, ajuste a minha build e termine com o bloco leagueparca com champion e items em ordem de compra. Senão, me dê uma dica útil para este momento. Até 2 frases, sem markdown.';
-/** The match started without a build for my champion (practice tool, custom game, app opened late). */
-export const buildPrompt = (game: LiveGame) =>
-  `[Partida ao vivo] Estou de ${game.me.champion}${game.enemies.length ? ` contra ${game.enemies.map(player => player.champion).join(', ')}` : ''} e falta a build da partida: pesquise rápido na web a build atual deste campeão neste modo. Responda em 1 frase e termine com o bloco leagueparca com champion, items (em ordem de compra, sem itens iniciais) e skills.`;
+export const augmentPrompt = '[Escolha de aprimoramento] A imagem é a tela do meu jogo agora. Se houver aprimoramentos oferecidos, diga em até 2 frases qual combina com a minha build e por quê.';
+export const screenPrompt = '[Olhe minha tela] A imagem é a tela do meu jogo agora. Me dê uma dica útil para este momento (aprimoramentos, se houver). Até 2 frases, sem markdown.';
 
 const kda = (player: LivePlayer) => `${player.kills}/${player.deaths}/${player.assists}`;
 const itemNames = (player: LivePlayer) => player.items.map(item => item.name).filter(Boolean).join(', ');
@@ -80,7 +81,7 @@ export function statusText(game: LiveGame, plan: LivePlan | null, lastTip: strin
     const missing = remainingCost(next.id, owned, plan.book) - me.gold;
     lines.push(missing <= 0 ? `Dá pra fechar ${next.name} (sobram ${-missing} de ouro).` : `Próximo: ${next.name} — faltam ${missing} de ouro (${waysToGold(missing, game.time, game.map)}).`);
   } else if (plan) lines.push('Build da partida completa.');
-  else lines.push(buildPending ? 'O Parça está montando a build desta partida…' : 'Sem build desta partida: peça uma no chat.');
+  else lines.push(buildPending ? 'Buscando a build desta partida no OP.GG…' : 'Sem build desta partida: o OP.GG não respondeu.');
   const unspent = me.level - (me.abilities.Q + me.abilities.W + me.abilities.E + me.abilities.R);
   const skill = unspent > 0 ? nextSkill(me.level, me.abilities, plan?.skills ?? null) : null;
   if (skill) lines.push(`Suba ${skill}${skill === 'R' ? ' (ultimate)' : ''}.`);
@@ -169,14 +170,19 @@ export class LiveSession {
       const result = this.coach.update(game, plan, { objectives: settings.overlayObjectives, benchmarks: settings.overlayBenchmarks ? view?.benchmarks ?? null : null });
       for (const tip of result.tips) this.deps.showTip(tip);
       this.scout(game, settings);
-      if (!plan && !this.buildPending && game.time >= 5 && game.time - this.buildAskedAt >= buildRetry) void this.askBuild(game);
+      if (!plan && this.deps.loadBuild && !this.buildPending && game.time >= 5 && game.time - this.buildAskedAt >= buildRetry) void this.loadBuild(game);
       if (result.death && settings.overlayAiTips && game.time - this.lastAiTip >= aiTipCooldown) {
         this.lastAiTip = game.time;
         void this.askTip(deathPrompt(result.death.killer), game.time, false);
       }
-      if (result.augment && settings.readAugments) void this.askTip(augmentPrompt, game.time, true);
+      // Without the screen reader, the assistant looks at the screen at the levels augments come.
+      if (result.augment && settings.readAugments && !this.deps.readsAugments?.()) void this.askTip(augmentPrompt, game.time, true);
     } finally { this.updating = false; }
   }
+
+  /** The running match's mode (KIWI is ARAM: Desordem) and clock; null and 0 before its first snapshot. */
+  get mode(): string | null { return this.lastGame?.mode ?? null; }
+  get clock(): number { return Math.max(0, this.lastTime); }
 
   /** Ctrl+Alt+P: the status panel, or null outside a match. */
   statusTip(): LiveTip | null {
@@ -219,13 +225,13 @@ export class LiveSession {
     if (text) this.show('scouting', 'Scouting', text, game.time);
   }
 
-  private async askBuild(game: LiveGame): Promise<void> {
+  private async loadBuild(game: LiveGame): Promise<void> {
     this.buildAskedAt = game.time;
     this.buildPending = true;
-    this.deps.log(`sem build para ${game.me.champion}: pedindo uma ao Parça`);
+    this.deps.log(`sem build para ${game.me.champion}: buscando a do OP.GG`);
     try {
-      const reply = await this.deps.askLive(buildPrompt(game));
-      this.deps.log(reply ? 'build pedida: resposta recebida' : 'build pedida: sem resposta (ocupado ou erro)');
+      const loaded = await this.deps.loadBuild!(game.me.champion).catch(() => false);
+      this.deps.log(loaded ? 'build do OP.GG carregada' : 'OP.GG sem build (sem resposta ou modo sem dados)');
     } finally { this.buildPending = false; }
   }
 
