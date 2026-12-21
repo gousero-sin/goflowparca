@@ -98,7 +98,7 @@ export class Assistant {
 
   private async startThread(): Promise<string> {
     if (!this.initialized) {
-      await this.rpc.request('initialize', { clientInfo: { name: 'league-parca', title: 'LeagueParça', version: '0.3.0' }, capabilities: { experimentalApi: true } });
+      await this.rpc.request('initialize', { clientInfo: { name: 'league-parca', title: 'LeagueParça', version: '0.3.1' }, capabilities: { experimentalApi: true } });
       this.rpc.notify('initialized', {});
       this.initialized = true;
     }

@@ -23,6 +23,7 @@ function fixture(client: QueueSnapshot['client'] = 'champ-select') {
     apply: async (plan: BuildPlan, part: BuildPart, game: GameInfo | null) => { applied.push(game ? { plan, part, game } : { plan, part }); return 'Conjunto salvo.'; },
   };
   const workflow = new AppWorkflow(queue, async () => assistant, async () => { throw new Error('sem captura'); }, () => undefined, builds);
+  workflow.setSettings({ ...workflow.getState().settings, aiEnabled: true });
   return {
     workflow, prompts, applied,
     emit: (value: QueueSnapshot['client']) => listener({ client: value, queues: [], selectedQueueId: null, autoaccept: false, error: null }),

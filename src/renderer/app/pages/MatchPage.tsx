@@ -278,7 +278,7 @@ export function MatchPage({ state, ask }: { state: AppState; ask: Ask }) {
             <Card title="Como o Parça joga com você">
               <div className="grid" style={{ gap: 10 }}>
                 <span className="row"><Zap size={16} color="var(--accent)" /><span><b>Build na hora do lock</b> — runas, feitiços, itens e habilidades do OP.GG para o seu modo e rota, importados antes de você piscar.</span></span>
-                <span className="row"><ShieldCheck size={16} color="var(--accent)" /><span><b>Dicas do Parça</b> — quando a escalação fecha, a Luna olha aliados e inimigos e manda dicas do confronto. A build continua a do OP.GG.</span></span>
+                <span className="row"><ShieldCheck size={16} color="var(--accent)" /><span><b>Dicas do Parça</b> — quando a escalação fecha, a IA (se você ligou) olha aliados e inimigos e manda dicas do confronto. A build continua a do OP.GG.</span></span>
                 <span className="row"><Radar size={16} color="var(--accent)" /><span><b>Ao vivo</b> — próximo item, benchmark de CS e ouro, objetivos e dicas por cima do jogo.</span></span>
                 <span className="row"><SourceBadge source="stats" /><SourceBadge source="riot" /><SourceBadge source="library" /><SourceBadge source="luna" /></span>
               </div>

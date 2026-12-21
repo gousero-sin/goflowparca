@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageSquare, Pin, Search, Settings2, UserRound } from 'lucide-react';
+import { MessageSquare, Pin, Plug, Search, Settings2, UserRound } from 'lucide-react';
 import { FlowMotion, NCInput } from 'goflow-core';
-import type { AppState, SearchResult } from '../../shared/contracts';
+import { aiNames, type AppState, type SearchResult } from '../../shared/contracts';
 import { formatClock } from '../../shared/format';
 import { dockTitle } from '../view-model';
 import { api, useRun } from './api';
@@ -94,9 +94,13 @@ export function TopBar({ state, chatOpen, unread, onToggleChat }: { state: AppSt
       <span className="status-pill status-pill--switch" title="Aceita as partidas encontradas. Fica salvo.">
         <Toggle checked={state.autoaccept} onChange={value => run(() => api.setAutoaccept(value))} label="Autoaccept" />
       </span>
-      <Button size="sm" variant={chatOpen ? 'primary' : 'accent-outline'} icon={<MessageSquare size={14} />} onClick={onToggleChat} title="Conversar com o Parça (GPT-6 Luna)">
-        Parça{unread && !chatOpen && <span className="live-dot" aria-label="mensagem nova" />}
-      </Button>
+      {state.settings.aiEnabled ? (
+        <Button size="sm" variant={chatOpen ? 'primary' : 'accent-outline'} icon={<MessageSquare size={14} />} onClick={onToggleChat} title={`Conversar com o Parça (${aiNames[state.settings.aiProvider].name})`}>
+          Parça{unread && !chatOpen && <span className="live-dot" aria-label="mensagem nova" />}
+        </Button>
+      ) : (
+        <Button size="sm" variant={chatOpen ? 'primary' : 'accent-outline'} icon={<Plug size={14} />} onClick={onToggleChat} title="A IA está desligada. Entre com a sua conta do ChatGPT, do Claude ou do Google para ligar o Parça.">Conectar o Parça</Button>
+      )}
       {state.summoner && (
         <button type="button" className="summoner-chip" onClick={() => go({ page: 'profile' })} title="Seu perfil">
           <ProfileIcon id={state.summoner.iconId ?? null} size={26} />

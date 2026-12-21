@@ -26,10 +26,21 @@ function fixture() {
     reset: () => { calls.push('reset'); },
   };
   const workflow = new AppWorkflow(queue, async () => assistant, async () => { throw new Error('sem captura'); }, () => undefined);
+  workflow.setSettings({ ...workflow.getState().settings, aiEnabled: true });
   return { workflow, calls, prompts, releaseStart, releaseAnswer, emit: (value: QueueSnapshot) => listener(value) };
 }
 
 describe('client controls in the workflow', () => {
+  it('asks nothing while the assistant is off, as on a fresh install', async () => {
+    const { workflow, prompts, releaseAnswer } = fixture();
+    releaseAnswer();
+    workflow.setSettings({ ...workflow.getState().settings, aiEnabled: false });
+    await expect(workflow.sendMessage('Build da Ahri')).rejects.toThrow('IA do Parça está desligada');
+    expect(await workflow.askLive('[Partida ao vivo] Morri.')).toBeNull();
+    expect(prompts).toEqual([]);
+    expect(workflow.getState()).toMatchObject({ busy: false, messages: [] });
+  });
+
   it('keeps queue actions available while the assistant is answering', async () => {
     const { workflow, calls, releaseAnswer } = fixture();
     const answer = workflow.sendMessage('Build da Ahri');

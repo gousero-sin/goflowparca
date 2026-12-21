@@ -27,7 +27,7 @@ function fixture(options: { settings?: Partial<AppSettings>; reply?: string | nu
   const champions: Array<string | null> = [];
   const loads: string[] = [];
   const session = new LiveSession({
-    settings: () => ({ ...defaultSettings(), ...options.settings }),
+    settings: () => ({ ...defaultSettings(), aiEnabled: true, ...options.settings }),
     gamePlan: () => (options.plan === undefined ? buildPlan : options.plan),
     livePlan: async () => livePlan,
     askLive: async (prompt, sourceId) => { asks.push({ prompt, sourceId }); return options.reply === undefined ? '**Compre Zhonya** e jogue com a onda.' : options.reply; },
@@ -80,6 +80,16 @@ describe('LiveSession', () => {
     await session.update(game({ time: 240 }));
     await session.update(game({ time: 250, dead: true }));
     await vi.waitFor(() => expect(asks).toHaveLength(2));
+  });
+
+  it('asks the assistant nothing while it is off, and says so on the hotkey', async () => {
+    const { session, asks, tips } = fixture({ settings: { aiEnabled: false }, readsAugments: false });
+    await session.update(game({ time: 600 }));
+    await session.update(game({ time: 610, dead: true }));
+    await session.lookAtScreen();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    expect(asks).toEqual([]);
+    expect(tips.at(-1)?.text).toContain('IA está desligada');
   });
 
   it('respects the settings for assistant tips', async () => {

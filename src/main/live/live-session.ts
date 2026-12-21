@@ -171,12 +171,12 @@ export class LiveSession {
       for (const tip of result.tips) this.deps.showTip(tip);
       this.scout(game, settings);
       if (!plan && this.deps.loadBuild && !this.buildPending && game.time >= 5 && game.time - this.buildAskedAt >= buildRetry) void this.loadBuild(game);
-      if (result.death && settings.overlayAiTips && game.time - this.lastAiTip >= aiTipCooldown) {
+      if (result.death && settings.aiEnabled && settings.overlayAiTips && game.time - this.lastAiTip >= aiTipCooldown) {
         this.lastAiTip = game.time;
         void this.askTip(deathPrompt(result.death.killer), game.time, false);
       }
       // Without the screen reader, the assistant looks at the screen at the levels augments come.
-      if (result.augment && settings.readAugments && !this.deps.readsAugments?.()) void this.askTip(augmentPrompt, game.time, true);
+      if (result.augment && settings.aiEnabled && settings.readAugments && !this.deps.readsAugments?.()) void this.askTip(augmentPrompt, game.time, true);
     } finally { this.updating = false; }
   }
 
@@ -194,6 +194,7 @@ export class LiveSession {
 
   /** Ctrl+Alt+O: the assistant looks at the game screen (augments picked, or anything else). */
   async lookAtScreen(): Promise<void> {
+    if (!this.deps.settings().aiEnabled) { this.show('augment', 'Parça', 'A IA está desligada. Ligue em “Conectar o Parça”, na janela do app.', this.lastTime); return; }
     this.show('augment', 'Parça', 'Olhando sua tela…', this.lastTime);
     const answered = await this.askTip(screenPrompt, this.lastTime, true);
     if (!answered) this.show('augment', 'Parça', 'Não consegui agora: estou respondendo outra coisa ou a tela do jogo não está visível.', this.lastTime);

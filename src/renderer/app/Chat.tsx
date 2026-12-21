@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { ArrowUp, Camera, RotateCcw, X } from 'lucide-react';
+import { ArrowUp, Camera, Plug, RotateCcw, X } from 'lucide-react';
 import { FlowMotion } from 'goflow-core';
-import type { AppState, CaptureWindow } from '../../shared/contracts';
+import { aiNames, type AppState, type CaptureWindow } from '../../shared/contracts';
 import { buildClients, placeholders, quickPromptsFor, quickPromptText, type QuickPromptId } from '../view-model';
+import { AiConnect } from './AiConnect';
 import { api, useRun } from './api';
 import { brandAssets } from './assets';
 import { Message } from './Message';
@@ -39,6 +40,10 @@ export function Chat({ state, onClose, request }: { state: AppState; onClose(): 
   const list = useRef<HTMLDivElement>(null);
   const capture = useCaptureWindows();
   const handled = useRef<number | null>(null);
+  const { aiEnabled, aiProvider } = state.settings;
+  const [connecting, setConnecting] = useState(false);
+  // Off: the drawer is the place to turn the assistant on.
+  const connect = connecting || !aiEnabled;
   const pick = state.client === 'champ-select' ? state.champSelect : null;
   const canAnalyze = !state.busy && buildClients.includes(state.client);
 
@@ -80,11 +85,11 @@ export function Chat({ state, onClose, request }: { state: AppState; onClose(): 
   };
 
   useEffect(() => {
-    if (!request || handled.current === request.at || state.busy) return;
+    if (!request || handled.current === request.at || state.busy || !aiEnabled) return;
     handled.current = request.at;
     if (request.id === 'custom') { if (request.text) send(request.text); }
     else quick(request.id);
-  }, [request, state.busy]);
+  }, [request, state.busy, aiEnabled]);
 
   const submit = (event: FormEvent) => { event.preventDefault(); send(text); };
   const keydown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -94,13 +99,15 @@ export function Chat({ state, onClose, request }: { state: AppState; onClose(): 
   return (
     <FlowMotion as="aside" preset="panel" className="chat-drawer" aria-labelledby="chat-title">
       <header className="chat-header">
-        <h2 id="chat-title">Parça</h2>
-        <Badge tone="accent">GPT-6 Luna</Badge>
+        <h2 id="chat-title">{connect ? 'Conectar o Parça' : 'Parça'}</h2>
+        {aiEnabled ? <Badge tone="accent" title={`O Parça responde pelo ${aiNames[aiProvider].name}.`}>{aiNames[aiProvider].name} · {aiNames[aiProvider].model}</Badge> : <Badge>IA desligada</Badge>}
         {pick?.champion && <span className="context-chip" title="O Parça recebe este contexto junto com a pergunta.">{[pick.champion, pick.position].filter(Boolean).join(' · ')}</span>}
+        {aiEnabled && <IconButton label="Conectar o Parça: trocar a IA ou desligar" pressed={connecting} onClick={() => setConnecting(open => !open)}><Plug size={15} /></IconButton>}
         <IconButton label="Nova conversa" disabled={state.busy || !state.messages.length} onClick={() => run(() => api.resetConversation())}><RotateCcw size={15} /></IconButton>
         <IconButton label="Fechar" onClick={onClose}><X size={16} /></IconButton>
       </header>
 
+      {connect ? <div className="messages"><AiConnect state={state} />{aiEnabled && <Button variant="primary" onClick={() => setConnecting(false)}>Voltar à conversa</Button>}</div> : <>
       <div ref={list} className="messages" role="log" aria-live="polite">
         {state.messages.length ? state.messages.map((message, index) => <Message key={index} message={message} index={index} state={state} />) : <EmptyChat />}
         {state.busy && <div className="message typing" aria-label="Parça está respondendo"><Spinner /><span>Parça está pesquisando e pensando…</span></div>}
@@ -129,6 +136,7 @@ export function Chat({ state, onClose, request }: { state: AppState; onClose(): 
           <Button type="submit" variant="primary" size="sm" className="send" disabled={state.busy} title="Enviar (Enter)" aria-label="Enviar"><ArrowUp size={16} /></Button>
         </div>
       </form>
+      </>}
     </FlowMotion>
   );
 }

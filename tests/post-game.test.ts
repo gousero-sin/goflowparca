@@ -75,7 +75,7 @@ describe('automatic review', () => {
     const assistant = { ask: async (text: string) => { prompts.push(text); return 'Boa partida: foque em morrer menos.'; } };
     const workflow = new AppWorkflow(queue, async () => assistant, async () => { throw new Error('sem captura'); }, () => undefined, null, null,
       async gameId => { lookups.push(gameId); return '[Pós-jogo] Derrota em 17:32 · ARAM: Desordem\nEu: Ryze 13/14/17'; });
-    workflow.setSettings({ ...workflow.getState().settings, autoReview });
+    workflow.setSettings({ ...workflow.getState().settings, aiEnabled: true, autoReview });
     const endOfGame = (gameId: number) => workflow.setDetails({ ...emptyDetails(), phase: 'EndOfGame', game: { gameId, queueId: 2400, queueName: 'ARAM: Desordem', mapId: 12, gameMode: 'KIWI' } });
     return { workflow, prompts, lookups, endOfGame };
   }

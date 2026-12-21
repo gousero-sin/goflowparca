@@ -1,8 +1,12 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, Notification, protocol, screen, shell, Tray, type Rectangle } from 'electron';
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { access, appendFile, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseBuildPlan } from './build-plan';
+import { ClaudeAssistant, claudeEnv } from './ai/claude-cli';
+import { GeminiAssistant, geminiRunner } from './ai/gemini-cli';
+import { locateClaude, locateGemini } from './ai/locate';
+import { aiProviders, AiProviders, isAiProvider, terminalCommand } from './ai/providers';
 import { Assistant } from './codex/assistant';
 import { locateCodex } from './codex/locate';
 import { CodexRpc } from './codex/rpc';
@@ -32,7 +36,7 @@ import { ScreenReader } from './live/screen-reader';
 import { gameflowSlots, scoutReport, type ScoutSlot } from './live/scouting';
 import { StatsCollector } from './stats/collector';
 import { StatsStore } from './stats/store';
-import type { AppSettings, AppState, BuildPart, LiveTip, Position, QueueGroup, ScoutReport } from '../shared/contracts';
+import type { AiProvider, AppSettings, AppState, BuildPart, LiveTip, Position, QueueGroup, ScoutReport } from '../shared/contracts';
 import { queueGroup } from '../shared/queues';
 import { tipChannels, tipLifetime } from '../shared/tips';
 import { QueueController } from './lcu/queue-controller';
@@ -48,8 +52,9 @@ let tray: Tray | null = null;
 let quitting = false;
 let leagueDirectory: string | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
-let codexProcess: ChildProcessWithoutNullStreams | null = null;
-let assistant: Assistant | null = null;
+/** The running assistant: one provider at a time, started on the first question. */
+type AiSession = { provider: AiProvider; assistant: { ask(text: string, imagePath?: string, options?: { effort?: 'low' | 'medium' | 'high' }): Promise<string>; reset?(): void }; stop(): void };
+let aiSession: AiSession | null = null;
 // Started by Windows at login: stay in the tray until the League client opens.
 const startHidden = process.argv.includes('--hidden');
 
@@ -456,20 +461,56 @@ function navigate(page: string): void {
   mainWindow?.webContents.send('app:navigate', page);
 }
 
-async function getAssistant(): Promise<Assistant> {
-  if (assistant) return assistant;
+const aiLocate = { codex: () => locateCodex(), claude: () => locateClaude(), gemini: () => locateGemini() };
+const ai = new AiProviders({
+  locate: aiLocate,
+  run: (command, args) => new Promise((resolve, reject) => {
+    execFile(command, args, { env: claudeEnv(), windowsHide: true, timeout: 15_000, shell: /\.(cmd|bat)$/i.test(command) }, (error, stdout, stderr) => {
+      if (error && typeof error.code !== 'number') reject(error);
+      else resolve({ code: typeof error?.code === 'number' ? error.code : 0, output: `${stdout}\n${stderr}` });
+    });
+  }),
+  exists: file => access(file).then(() => true, () => false),
+  home: app.getPath('home'),
+  openTerminal: (command, args) => {
+    spawn(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', terminalCommand(command, args)], { env: claudeEnv(), windowsVerbatimArguments: true, detached: true, stdio: 'ignore' }).unref();
+  },
+  openExternal: url => shell.openExternal(url),
+});
+
+function stopAi(): void {
+  const session = aiSession;
+  aiSession = null;
+  session?.stop();
+}
+
+/** The assistant of the provider chosen in “Conectar o Parça”; a change of provider starts a new conversation. */
+async function getAssistant(): Promise<AiSession['assistant']> {
+  const provider = workflow.peek().settings.aiProvider;
+  if (aiSession?.provider === provider) return aiSession.assistant;
+  stopAi();
   const cwd = userFile('assistant');
   await mkdir(cwd, { recursive: true });
-  const codex = await locateCodex();
-  if (!codex) throw new Error('Codex não encontrado. Instale o app do Codex (ou o Codex CLI), faça login com sua conta ChatGPT e tente de novo.');
-  const child = spawn(codex, ['app-server'], { cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-  const rpc = new CodexRpc(line => child.stdin.write(line));
-  child.stdout.on('data', (data: Buffer) => rpc.feed(data));
-  child.on('error', error => { assistant = null; codexProcess = null; rpc.failAll(new Error(`Não foi possível iniciar o Codex: ${error.message}`)); });
-  child.on('exit', () => { assistant = null; codexProcess = null; rpc.failAll(new Error('O processo do Codex foi encerrado.')); });
-  codexProcess = child;
-  assistant = new Assistant(rpc, cwd);
-  return assistant;
+  const command = await aiLocate[provider]();
+  const { name, signInWith } = aiProviders[provider];
+  if (!command) throw new Error(`${name} não foi encontrado neste PC. Abra “Conectar o Parça” para instalar e entrar com a sua ${signInWith}.`);
+  const closed = (session: AiSession) => { if (aiSession === session) aiSession = null; };
+  let session: AiSession;
+  if (provider === 'claude') {
+    const claude = new ClaudeAssistant(command, cwd, () => closed(session));
+    session = { provider, assistant: claude, stop: () => claude.stop() };
+  } else if (provider === 'gemini') {
+    session = { provider, assistant: new GeminiAssistant(geminiRunner(command, cwd), cwd), stop: () => undefined };
+  } else {
+    const child = spawn(command, ['app-server'], { cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const rpc = new CodexRpc(line => child.stdin.write(line));
+    child.stdout.on('data', (data: Buffer) => rpc.feed(data));
+    child.on('error', error => { closed(session); rpc.failAll(new Error(`Não foi possível iniciar o Codex: ${error.message}`)); });
+    child.on('exit', () => { closed(session); rpc.failAll(new Error('O processo do Codex foi encerrado.')); });
+    session = { provider, assistant: new Assistant(rpc, cwd), stop: () => { child.kill(); } };
+  }
+  aiSession = session;
+  return session.assistant;
 }
 
 /** The page's background and the native window buttons, per theme. */
@@ -546,6 +587,8 @@ async function changeSetting<K extends keyof AppSettings>(key: K, value: AppSett
   applyLoginItem(settings);
   updateTrayMenu();
   if (key === 'autoaccept') controller.setAutoaccept(value as boolean);
+  // Off, or another provider: the running one ends, and the next question starts a new conversation.
+  if (key === 'aiEnabled' || key === 'aiProvider') stopAi();
   if (key === 'theme' && mainWindow) {
     const colors = windowColors(settings);
     mainWindow.setBackgroundColor(colors.background);
@@ -593,6 +636,15 @@ function bindIpc(): void {
   ipcMain.handle('assistant:ask', (_event, text: unknown) => workflow.sendMessage(text));
   ipcMain.handle('assistant:analyze', (_event, text: unknown, sourceId: unknown) => workflow.analyzeScreen(text, sourceId));
   ipcMain.handle('assistant:reset', () => workflow.resetConversation());
+  ipcMain.handle('ai:status', () => ai.status());
+  ipcMain.handle('ai:sign-in', (_event, provider: unknown) => {
+    if (!isAiProvider(provider)) throw new Error('Assistente inválido.');
+    return ai.signIn(provider);
+  });
+  ipcMain.handle('ai:install', (_event, provider: unknown) => {
+    if (!isAiProvider(provider)) throw new Error('Assistente inválido.');
+    return ai.installPage(provider);
+  });
   ipcMain.handle('build:apply', (_event, index: unknown, buildPart: unknown) => workflow.applyBuild(index, buildPart));
   // A plan from the page is untrusted input: shaped and bounded like the assistant's, then checked against the client.
   ipcMain.handle('build:apply-plan', (_event, plan: unknown, buildPart: unknown) => workflow.applyPlan(parseBuildPlan(plan) ?? undefined, part(buildPart)));
@@ -693,5 +745,5 @@ app.on('before-quit', () => {
   eyes.stop();
   offerMarks.destroy();
   overlay.destroy();
-  codexProcess?.kill();
+  stopAi();
 });

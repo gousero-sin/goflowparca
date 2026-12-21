@@ -1,15 +1,14 @@
 # LeagueParça
 
-Companheiro do League of Legends para Windows, organizado como o app do Blitz, com visual próprio em vidro roxo sobre o GoFlowOS, e o **Parça** (GPT-6 Luna, pela sua sessão do Codex) dentro. Ele aceita as partidas encontradas e, na hora em que você trava o campeão, importa runas, feitiços, itens e ordem de habilidades do **OP.GG** (com as estatísticas do seu próprio cliente de reserva). A IA não escolhe builds: quando a escalação fecha, o Parça manda dicas para o confronto. Durante a partida, avisos flutuantes mostram benchmark, timers e dicas; no fim, a partida vira um relatório com revisão da IA.
+Companheiro do League of Legends para Windows, organizado como o app do Blitz, com visual próprio em vidro roxo sobre o GoFlowOS, e o **Parça**, um assistente de IA opcional (desligado numa instalação nova) que responde pela conta que você já tem: Codex com a conta ChatGPT, Claude com a conta Claude ou Gemini com a conta Google. Ele aceita as partidas encontradas e, na hora em que você trava o campeão, importa runas, feitiços, itens e ordem de habilidades do **OP.GG** (com as estatísticas do seu próprio cliente de reserva). A IA não escolhe builds: quando a escalação fecha, o Parça manda dicas para o confronto. Durante a partida, avisos flutuantes mostram benchmark, timers e dicas; no fim, a partida vira um relatório com revisão da IA.
 
 A versão 0.3 nasceu de uma engenharia reversa do Blitz 3.0.10, documentada em [`docs/rea/2026-10-19-blitz-rea.md`](docs/rea/2026-10-19-blitz-rea.md). Ela traz o inventário de funções, o que entrou, o que ficou de fora e por quê. Nada do código, da arte ou das APIs privadas do Blitz é usado: do Blitz vieram as funções, o comportamento e a linguagem visual (layout e paleta), com a identidade do LeagueParça.
 
 ## Iniciar
 
-Requisitos: Windows, Node.js, pnpm, app do Codex (ou Codex CLI) e League of Legends instalado.
+Requisitos: Windows, Node.js, pnpm e League of Legends instalado. Para a IA (opcional): o app do Codex, o Claude Code ou o Gemini CLI.
 
 ```powershell
-codex login
 pnpm install
 pnpm start
 ```
@@ -21,7 +20,7 @@ pnpm install
 pnpm dist
 ```
 
-Isso gera `release\LeagueParca-Setup-0.3.0.exe`. O instalador não pede administrador: instala para o seu usuário em `%LOCALAPPDATA%\Programs\league-parca`, cria atalhos no menu Iniciar e na área de trabalho e abre o app ao terminar. Para desinstalar, use **Configurações > Aplicativos** do Windows. Atualizar por cima da 0.2 mantém suas configurações; a chave antiga **Aplicar a build sozinho** desligada vira as três chaves de importação desligadas.
+Isso gera `release\LeagueParca-Setup-0.3.1.exe`. O instalador não pede administrador: instala para o seu usuário em `%LOCALAPPDATA%\Programs\league-parca`, cria atalhos no menu Iniciar e na área de trabalho e abre o app ao terminar. Para desinstalar, use **Configurações > Aplicativos** do Windows. Atualizar por cima da 0.2 mantém suas configurações; a chave antiga **Aplicar a build sozinho** desligada vira as três chaves de importação desligadas.
 
 O app instalado:
 
@@ -32,13 +31,23 @@ O app instalado:
 
 O instalador não é assinado; o Windows SmartScreen pode pedir confirmação na primeira execução. O ícone vem de `assets/icon.png` (`pnpm icons` gera de novo a partir de `assets/brand/app-icon.svg`).
 
-O login do Codex deve ser feito com sua conta ChatGPT. O app inicia `codex app-server` localmente e seleciona `gpt-6-luna`. Ele procura o `codex.exe` no PATH, depois no que vem com o app do Codex (`%LOCALAPPDATA%\OpenAI\Codex\bin\<versão>\codex.exe`, sempre a versão mais nova); para usar outro, defina a variável `LEAGUEPARCA_CODEX` com o caminho do executável. Não pede chave de API. O uso consome os limites da sua conta Codex. Se o modelo não estiver disponível na conta, o chat mostrará um erro.
+### Conectar o Parça (IA)
+
+A IA vem **desligada**: sem ela, builds, tier list, estatísticas e overlays funcionam igual, e nada é enviado a nenhuma IA. O botão **Conectar o Parça** (na barra de cima, e em Configurações) mostra as IAs que o app sabe usar, se cada uma está instalada e conectada neste PC, e um botão para entrar. O login é feito pelo programa da própria IA, numa janela de terminal e no navegador: o LeagueParça não vê senha, token nem chave de API, e o uso entra na assinatura da sua conta.
+
+| IA | Programa | Login | Como o app usa |
+| --- | --- | --- | --- |
+| Codex (GPT-6 Luna) | app do Codex ou Codex CLI | conta ChatGPT (`codex login`) | inicia `codex app-server` e seleciona `gpt-6-luna` |
+| Claude (Opus 5.5, esforço baixo) | Claude Code | conta Claude (`claude auth login`) | `claude -p` com `--model claude-opus-5-5 --effort low`, só a busca na web como ferramenta, sem os seus plugins, hooks, MCPs e CLAUDE.md, e sem salvar a conversa |
+| Gemini | Gemini CLI | conta Google (`gemini`, “Login with Google”) | uma execução por pergunta (`--output-format json`), com a conversa enviada junto |
+
+O app procura cada programa no PATH e onde ele costuma ser instalado: `%LOCALAPPDATA%\OpenAI\Codex\bin\<versão>\codex.exe`; `%USERPROFILE%\.local\bin\claude.exe` ou a cópia do app de desktop do Claude em `%APPDATA%\Claude\claude-code\<versão>`; `%APPDATA%\npm\gemini.cmd`. Para usar outro executável, defina `LEAGUEPARCA_CODEX`, `LEAGUEPARCA_CLAUDE` ou `LEAGUEPARCA_GEMINI`. O Claude usa só o login do Claude Code: chaves e endpoints do ambiente (`ANTHROPIC_*`) não são repassados. O login do Claude Code é separado do login do app de desktop do Claude. Trocar de IA começa uma conversa nova.
 
 Abra o cliente do League. O app tenta encontrar a instalação em `C:\Riot Games\League of Legends` e `C:\Program Files\Riot Games\League of Legends`. Se não conectar, use **Configurações › Escolher pasta do League** e selecione a pasta que contém o `lockfile`. A escolha fica salva no perfil local do app; o conteúdo do `lockfile` não é salvo nem mostrado.
 
 ### Ver a interface sem o League
 
-`pnpm build` e `pnpm preview`, depois abra `http://localhost:5178/?state=champ-select&page=match`. Nada ali fala com o League ou o Codex: um main process simulado responde com dados de exemplo.
+`pnpm build` e `pnpm preview`, depois abra `http://localhost:5178/?state=champ-select&page=match`. Nada ali fala com o League nem com IA nenhuma: um main process simulado responde com dados de exemplo.
 
 - `state`: `offline`, `home`, `connected`, `queueing`, `ready-check`, `champ-select`, `busy`, `in-game`, `post-game`, `error`.
 - `page`: `home`, `match`, `champions`, `champion`, `tierlist`, `mayhem`, `arena`, `builds`, `profile`, `game`, `overlays`, `settings`.
@@ -102,7 +111,7 @@ Se a partida começar sem build (modo de treino, app aberto tarde), o Parça ao 
 
 ### Dicas do Parça
 
-A IA (Luna) só dá dicas; ela não escolhe nem troca build. Com **Dicas do Parça quando a escalação fechar** ligada, quando todos os campeões estão escolhidos o app manda ao Parça a build em uso, a escalação e um print da seleção, quando possível, e pede até 5 dicas para o confronto. O botão **Dicas do Parça** pede o mesmo a qualquer momento da seleção. Se uma resposta trouxer uma build, ela só aparece no chat, com botões para aplicar à mão; nada é importado sozinho, e a build da partida continua a do OP.GG. Durante a partida, as dicas e os aprimoramentos também não mudam a build.
+A IA só dá dicas; ela não escolhe nem troca build. Com **Dicas do Parça quando a escalação fechar** ligada, quando todos os campeões estão escolhidos o app manda ao Parça a build em uso, a escalação e um print da seleção, quando possível, e pede até 5 dicas para o confronto. O botão **Dicas do Parça** pede o mesmo a qualquer momento da seleção. Se uma resposta trouxer uma build, ela só aparece no chat, com botões para aplicar à mão; nada é importado sozinho, e a build da partida continua a do OP.GG. Durante a partida, as dicas e os aprimoramentos também não mudam a build.
 
 ### Biblioteca de builds
 
@@ -138,7 +147,7 @@ O botão **Parça** abre o chat. Pergunte builds de itens, runas, ordem de habil
 
 Para conversar, digite e tecle **Enter** (Shift+Enter quebra a linha). Para analisar a tela, deixe o cliente conectado, escolha a janela do League ao lado do ícone da câmera e clique em **Analisar tela**. A imagem é capturada apenas nessa ação e guardada em arquivo temporário durante a resposta. Depois é removida, mesmo quando a resposta falha. O botão fica desligado com o cliente desconectado ou em partida.
 
-O Parça não escolhe campeão e não controla a fila. Fechar a janela a esconde na bandeja do Windows. Use **Sair** no menu da bandeja para encerrar o app e o processo local do Codex.
+O Parça não escolhe campeão e não controla a fila. Fechar a janela a esconde na bandeja do Windows. Use **Sair** no menu da bandeja para encerrar o app e o processo local da IA em uso.
 
 ## Parça ao vivo (overlay em partida)
 
@@ -150,7 +159,7 @@ Com **Parça ao vivo** ligado (página **Overlays**), o app lê a [Live Client D
 - **Timers de objetivos** (desligado por padrão): avisa 1 min antes de dragão, Dragão Ancião, barão e inibidores renascerem. Os tempos vêm dos eventos que o jogo anuncia e valem só no Summoner's Rift; os campos da selva ficam de fora.
 - **Scouting**: no começo da partida, o app lê pelo cliente o elo e o histórico recente de cada jogador e avisa quem do outro lado está em forma com o campeão. O placar da página Partida mostra o elo e a forma dos dez jogadores. O **Modo Anti-Tilt** desliga o scouting.
 - **Aprimoramentos no ARAM: Desordem**: assim que as cartas aparecem, o app lê os nomes delas na tela (reconhecimento de texto do próprio Windows, cerca de uma vez por segundo durante a partida) e mostra o tier de cada uma logo acima da carta, com a melhor marcada, além de um aviso com a conta: taxa de vitória nas suas estatísticas locais, o resultado com o seu campeão e os aprimoramentos que o OP.GG põe entre os fracos para ele. Trocou uma carta, a conta é refeita; escolheu, as marcas somem. Nada disso passa pela IA. Se o leitor de tela não puder rodar, vale o modo antigo: no início e nos níveis 7, 11 e 15 o app captura a janela do jogo e o Parça diz qual aprimoramento pegar. Depois de escolher, aperte `Ctrl+Alt+O` (“Parça, veja minha tela”) ou use o atalho **Peguei aprimoramento** no chat. A build da partida é atualizada e o overlay passa a segui-la.
-- **Dica da IA ao morrer**: o Parça olha seu estado, o próximo item e os itens e o KDA inimigos do placar e manda uma dica curta, no máximo uma a cada 2 min. Usa raciocínio leve e consome o limite do Codex.
+- **Dica da IA ao morrer**: o Parça olha seu estado, o próximo item e os itens e o KDA inimigos do placar e manda uma dica curta, no máximo uma a cada 2 min. Usa raciocínio leve e consome o limite da conta da IA em uso. Precisa da IA ligada.
 
 **Atalhos em partida.** Funcionam com o jogo em foco e só existem durante a partida:
 - `Ctrl+Alt+P` mostra na hora o **painel do Parça**, calculado dos dados ao vivo sem esperar a IA. O painel traz campeão, nível, KDA, CS contra a média, ouro e valor em itens contra o oponente, o próximo item e quanto falta, a habilidade a subir, os timers e a última dica. Apertar de novo fecha o painel.

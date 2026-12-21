@@ -51,6 +51,7 @@ type AskOptions = { sourceId?: string; imageOptional?: boolean; shown?: ChatMess
 export const autoBuildPrompt = 'Todos os campeões desta seleção foram escolhidos. A build do meu campeão já veio do OP.GG e foi importada: não monte nem troque build. Me dê até 5 dicas curtas para esta partida, olhando os aliados, os inimigos e a imagem da seleção, se houver: como jogar o confronto, ameaças do time inimigo, quando lutar e o que evitar. Sem bloco leagueparca.';
 /** A champion swapped in after the check waits this long, so a quick series of swaps asks once. */
 export const swapSettle = 4000;
+export const aiOffMessage = 'A IA do Parça está desligada. Ligue em “Conectar o Parça”.';
 
 const mapNames: Record<number, string> = { 11: "Summoner's Rift", 12: 'Howling Abyss', 30: 'Arena' };
 const partNames: Record<BuildPart, string> = { runes: 'runas', spells: 'feitiços', items: 'itens' };
@@ -172,7 +173,7 @@ export class AppWorkflow {
   /** Once per finished match: fetch its real stats and ask for a review (waits if a reply is running). */
   private maybeReview(): void {
     const gameId = this.state.game?.gameId;
-    if (!this.postGame || !this.state.settings.autoReview || this.state.phase !== 'EndOfGame' || !gameId || gameId === this.reviewedGame) return;
+    if (!this.postGame || !this.state.settings.aiEnabled || !this.state.settings.autoReview || this.state.phase !== 'EndOfGame' || !gameId || gameId === this.reviewedGame) return;
     this.reviewedGame = gameId;
     const postGame = this.postGame;
     void (async () => {
@@ -231,7 +232,7 @@ export class AppWorkflow {
    * the assistant is busy. Tips only: a build in the reply never changes this match's build.
    */
   async askLive(prompt: string, sourceId?: string): Promise<string | null> {
-    if (this.state.busy) return null;
+    if (this.state.busy || !this.state.settings.aiEnabled) return null;
     this.setState({ ...this.state, busy: true });
     try {
       const shot = sourceId ? await this.capture(sourceId).catch(() => null) : null;
@@ -348,7 +349,7 @@ export class AppWorkflow {
   /** Once per champion select (and per champion, after swaps), when every pick is locked, ask for tips on this game. */
   private maybeAutoBuild(): void {
     const pick = this.state.champSelect;
-    if (!this.state.settings.autoBuildInChampSelect || this.state.client !== 'champ-select') return;
+    if (!this.state.settings.aiEnabled || !this.state.settings.autoBuildInChampSelect || this.state.client !== 'champ-select') return;
     if (!pick?.complete || !pick.champion || !pick.sessionKey) return;
     const key = `${pick.sessionKey}:${pick.champion}`;
     if (key === this.autoBuildSession) return;
@@ -449,6 +450,7 @@ export class AppWorkflow {
 
   private async ask(value: unknown, options: AskOptions = {}): Promise<void> {
     if (typeof value !== 'string' || !value.trim() || value.length > 4000) throw new Error('Escreva uma mensagem de até 4000 caracteres.');
+    if (!this.state.settings.aiEnabled) throw new Error(aiOffMessage);
     if (this.state.busy) throw new Error('Aguarde a resposta atual.');
     const text = value.trim();
     const { sourceId, imageOptional = false } = options;

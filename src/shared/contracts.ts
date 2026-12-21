@@ -84,7 +84,34 @@ export type GameInfo = {
 export type ThemeName = 'dark' | 'blue';
 /** Where Flash goes when spells are imported: kept where the player has it, or always on D or F. */
 export type FlashKey = 'keep' | 'D' | 'F';
+/** Who answers as the Parça: each one runs through its own program installed on this PC, signed in there. */
+export type AiProvider = 'codex' | 'claude' | 'gemini';
+/** What the user reads of each assistant: its name, the model it answers with, and the account its sign-in uses. */
+export const aiNames: Record<AiProvider, { name: string; model: string; signInWith: string }> = {
+  codex: { name: 'Codex', model: 'GPT-6 Luna', signInWith: 'conta ChatGPT' },
+  claude: { name: 'Claude', model: 'Opus 5.5', signInWith: 'conta Claude' },
+  gemini: { name: 'Gemini', model: 'Gemini CLI', signInWith: 'conta Google' },
+};
+/** One of the assistants the Parça can use, as found on this PC. */
+export type AiStatus = {
+  provider: AiProvider;
+  /** e.g. "Claude". */
+  name: string;
+  /** The model it answers with, e.g. "Opus 5.5". */
+  model: string;
+  /** The account its sign-in uses, e.g. "conta ChatGPT". */
+  signInWith: string;
+  /** Its program was found on this PC. */
+  installed: boolean;
+  /** Signed in there; null when the app cannot tell. */
+  signedIn: boolean | null;
+  /** What the sign-in is, when the program says, e.g. "Assinatura Max". */
+  account: string | null;
+};
 export type AppSettings = {
+  /** The assistant (chat, tips, reviews). Off on a fresh install: nothing is sent to any AI until it is turned on. */
+  aiEnabled: boolean;
+  aiProvider: AiProvider;
   /** Start hidden in the tray when Windows starts (installed app only). */
   startWithWindows: boolean;
   /** Bring the window up when the League client opens. */
@@ -391,6 +418,12 @@ export interface LeagueParcaApi {
   sendMessage(text: string): Promise<void>;
   analyzeScreen(text: string, sourceId: string): Promise<void>;
   resetConversation(): Promise<void>;
+  /** The assistants this PC has, and whether each is signed in. */
+  getAiStatus(): Promise<AiStatus[]>;
+  /** Opens the provider's own sign-in (its program, in a terminal window and the browser). */
+  aiSignIn(provider: AiProvider): Promise<void>;
+  /** Opens the page where the provider's program is downloaded. */
+  aiInstallPage(provider: AiProvider): Promise<void>;
   applyBuild(messageIndex: number, part: BuildPart): Promise<void>;
   /** Imports a part of a build shown on a page (champion page); the main process validates it first. */
   applyPlan(plan: BuildPlan, part: BuildPart): Promise<void>;
@@ -434,6 +467,7 @@ export interface OverlayApi {
   onOffer(callback: (marks: OfferMark[] | null) => void): () => void;
 }
 export const defaultSettings = (): AppSettings => ({
+  aiEnabled: false, aiProvider: 'codex',
   startWithWindows: true, showWhenLeagueOpens: true, openOnChampSelect: true, introVideo: true, theme: 'dark',
   autoaccept: true,
   instantBuild: true, autoBuildInChampSelect: true, reuseVerifiedBuilds: true, importRunes: true, importSpells: true, importItems: true, flashKey: 'keep',
@@ -445,6 +479,7 @@ export const defaultSettings = (): AppSettings => ({
 export const settingChoices: Partial<Record<keyof AppSettings, readonly string[]>> = {
   theme: ['dark', 'blue'],
   flashKey: ['keep', 'D', 'F'],
+  aiProvider: ['codex', 'claude', 'gemini'],
 };
 export const emptyStats = (): StatsStatus => ({ enabled: true, games: 0, byGroup: {}, collecting: false, paused: null, requestsToday: 0, lastAdded: null, patch: null });
 export const emptyDetails = (): ClientDetails => ({

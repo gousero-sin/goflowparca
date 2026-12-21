@@ -60,6 +60,7 @@ function fixture(options: { reply?: string; suggestion?: (pick: ChampSelectInfo)
     suggestions,
     finished: async gameId => { calls.push(`finished:${gameId}`); return { win: true }; },
   });
+  workflow.setSettings({ ...workflow.getState().settings, aiEnabled: true });
   const pick = (value: Partial<ChampSelectInfo>) => workflow.setDetails({
     ...emptyDetails(), phase: 'ChampSelect', game: mayhem,
     champSelect: { champion: 'Ahri', championId: 103, position: null, allies: [], enemies: [], complete: false, sessionKey: '777', locked: true, ...value },

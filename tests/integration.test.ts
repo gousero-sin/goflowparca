@@ -27,6 +27,7 @@ function fixture(fail = false, startError?: string) {
     if (sourceId === 'gone') throw new Error('Janela não encontrada.');
     return { path: 'C:/temp/screen.png', cleanup: async () => { calls.push('cleanup'); } };
   }, () => undefined);
+  workflow.setSettings({ ...workflow.getState().settings, aiEnabled: true });
   return { workflow, calls, setQueue: (value: QueueSnapshot) => { snapshot = value; listener(value); } };
 }
 
@@ -99,6 +100,7 @@ describe('integrated workflow', () => {
       setAutoaccept: () => undefined,
     };
     const workflow = new AppWorkflow(queue, async () => ({ ask: async () => { calls.push('sent'); return 'reply'; } }), () => pending, () => undefined);
+    workflow.setSettings({ ...workflow.getState().settings, aiEnabled: true });
     const analysis = workflow.analyzeScreen('Veja', 'league');
     listener({ client: 'in-game', queues: [], selectedQueueId: 420, autoaccept: false, error: null });
     release({ path: 'screen.png', cleanup: async () => { calls.push('cleanup'); } });

@@ -35,6 +35,7 @@ function fixture(options: { reply?: string; captureFails?: boolean; window?: str
     return { path: 'C:/tmp/select.png', cleanup: async () => { calls.push('cleanup'); } };
   };
   const workflow = new AppWorkflow(queue, async () => assistant, capture, () => undefined, builds, async () => (options.window === undefined ? 'league' : options.window));
+  workflow.setSettings({ ...workflow.getState().settings, aiEnabled: true });
   const pick = (value: Partial<ChampSelectInfo>) => workflow.setDetails({
     ...emptyDetails(), phase: 'ChampSelect',
     champSelect: { champion: 'Ahri', position: 'Meio', allies: [], enemies: ['Zed'], complete: false, sessionKey: 'game-1', ...value },

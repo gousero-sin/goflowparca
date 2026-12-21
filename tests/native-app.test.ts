@@ -4,8 +4,9 @@ import { asciiUserAgent, keepOnTop, loginItem, shouldReveal } from '../src/main/
 import { defaultSettings } from '../src/shared/contracts';
 
 describe('settings', () => {
-  it('defaults to Blitz-like automation: Autoaccept, instant builds and imports on', () => {
+  it('defaults to Blitz-like automation, with the assistant off: Autoaccept, instant builds and imports on', () => {
     expect(parseSettings(null)).toEqual({
+      aiEnabled: false, aiProvider: 'codex',
       startWithWindows: true, showWhenLeagueOpens: true, openOnChampSelect: true, introVideo: true, theme: 'dark',
       autoaccept: true,
       instantBuild: true, autoBuildInChampSelect: true, reuseVerifiedBuilds: true, importRunes: true, importSpells: true, importItems: true, flashKey: 'keep',
@@ -34,6 +35,10 @@ describe('settings', () => {
     expect(isSettingValue('flashKey', 'F')).toBe(true);
     expect(isSettingValue('flashKey', true)).toBe(false);
     expect(isSettingValue('theme', 'surface')).toBe(false);
+    expect(isSettingValue('aiProvider', 'claude')).toBe(true);
+    expect(isSettingValue('aiProvider', 'outra')).toBe(false);
+    expect(parseSettings('{"aiEnabled":true,"aiProvider":"gemini"}')).toMatchObject({ aiEnabled: true, aiProvider: 'gemini' });
+    expect(parseSettings('{"aiProvider":"outra"}')).toMatchObject({ aiEnabled: false, aiProvider: 'codex' });
   });
 });
 

@@ -8,7 +8,7 @@ export type LocateDeps = {
   newestDirs(dir: string): Promise<string[]>;
 };
 
-const defaultDeps: LocateDeps = {
+export const defaultDeps: LocateDeps = {
   env: process.env,
   isFile: async file => {
     try { return (await stat(file)).isFile(); }

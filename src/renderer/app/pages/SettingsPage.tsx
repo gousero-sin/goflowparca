@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Database, FolderOpen, Trash2 } from 'lucide-react';
 import type { AppSettings, AppState, FlashKey, ThemeName } from '../../../shared/contracts';
+import { AiConnect } from '../AiConnect';
 import { api, invalidate, useRun } from '../api';
 import { Button, Card, Page, Toggle } from '../ui';
 import { StatsCard } from './HomePage';
 import { PageHead } from './parts';
 
-type Row = { key: keyof AppSettings; label: string; description: string };
+/** `ai`: only does something with the assistant on. */
+type Row = { key: keyof AppSettings; label: string; description: string; ai?: true };
 
 const sections: Array<{ title: string; rows: Row[] }> = [
   { title: 'App', rows: [
@@ -20,7 +22,7 @@ const sections: Array<{ title: string; rows: Row[] }> = [
   ] },
   { title: 'Builds', rows: [
     { key: 'instantBuild', label: 'Build na hora do lock', description: 'Assim que você trava o campeão (ou troca no ARAM): a build do OP.GG; estatística local e runas da Riot se ele não responder.' },
-    { key: 'autoBuildInChampSelect', label: 'Dicas do Parça quando a escalação fechar', description: 'A Luna olha aliados, inimigos e o print da seleção e manda dicas do confronto. Ela não muda a build.' },
+    { key: 'autoBuildInChampSelect', label: 'Dicas do Parça quando a escalação fechar', description: 'O Parça olha aliados, inimigos e o print da seleção e manda dicas do confronto. Ele não muda a build. Precisa da IA ligada.', ai: true },
     { key: 'importRunes', label: 'Importar runas sozinho', description: 'Cria ou reaproveita a página “Parça: campeão”.' },
     { key: 'importSpells', label: 'Importar feitiços sozinho', description: 'Na seleção de campeões, com o Flash onde você escolher abaixo.' },
     { key: 'importItems', label: 'Importar itens sozinho', description: 'Conjunto “Parça: campeão” no mapa da partida.' },
@@ -30,7 +32,7 @@ const sections: Array<{ title: string; rows: Row[] }> = [
     { key: 'antiTilt', label: 'Modo Anti-Tilt', description: 'Esconde elo e números dos outros jogadores na seleção e no scouting.' },
   ] },
   { title: 'Pós-jogo', rows: [
-    { key: 'autoReview', label: 'Revisão automática', description: 'No fim da partida, manda KDA, CS, dano, ouro e itens reais ao Parça e ele revisa.' },
+    { key: 'autoReview', label: 'Revisão automática', description: 'No fim da partida, manda KDA, CS, dano, ouro e itens reais ao Parça e ele revisa. Precisa da IA ligada.', ai: true },
   ] },
 ];
 
@@ -48,7 +50,7 @@ export function SettingsPage({ state }: { state: AppState }) {
               <div className="settings-list">
                 {section.rows.map(row => (
                   <div key={row.key} className="setting">
-                    <Toggle checked={state.settings[row.key] as boolean} onChange={value => set(row.key, value as never)} label={row.label} description={row.description} />
+                    <Toggle checked={state.settings[row.key] as boolean} disabled={row.ai && !state.settings.aiEnabled} onChange={value => set(row.key, value as never)} label={row.label} description={row.description} />
                   </div>
                 ))}
                 {section.title === 'Builds' && (
@@ -72,6 +74,7 @@ export function SettingsPage({ state }: { state: AppState }) {
           ))}
         </div>
         <div className="grid">
+          <Card title="Conectar o Parça"><AiConnect state={state} /></Card>
           <Card title="Cliente do League">
             <p className="muted" style={{ marginTop: 0 }}>O app procura o League em C:\Riot Games e em Arquivos de Programas. Se não conectar, escolha a pasta que contém o lockfile.</p>
             <Button icon={<FolderOpen size={15} />} onClick={() => run(() => api.chooseLeagueDirectory())}>Escolher pasta do League</Button>

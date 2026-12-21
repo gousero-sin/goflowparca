@@ -629,3 +629,21 @@ div.saved { border-radius: var(--radius); background: var(--glass-1); border: 1p
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* "Conectar o Parça": the assistant's switch and the AIs it can use. */
+.ai-connect { display: grid; gap: 10px; }
+.ai-connect__switch { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--inset); }
+.ai-connect__switch .toggle { flex: 1; }
+.ai-connect__lead { margin: 0; color: var(--text-2); font-size: 12px; line-height: 1.5; }
+.ai-provider { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(196, 174, 255, .05); }
+.ai-provider[data-current] { border-color: var(--accent-line); background: rgba(183, 155, 255, .12); }
+.ai-provider header { display: flex; align-items: baseline; gap: 8px; }
+.ai-provider header b { font-size: 13.5px; }
+.ai-provider header small { color: var(--text-3); font-size: 11.5px; }
+.ai-provider p { margin: 0; color: var(--text-2); font-size: 12px; line-height: 1.45; }
+.ai-provider__status { display: flex; align-items: center; gap: 7px; }
+.ai-provider__status i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
+.ai-provider__status[data-ok] { color: var(--text); }
+.ai-provider__status[data-ok] i { background: var(--green, #5BE3A4); box-shadow: 0 0 8px var(--green, #5BE3A4); }
+.ai-provider p.ai-provider__hint { color: #BFD8FF; }
+.ai-provider__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }

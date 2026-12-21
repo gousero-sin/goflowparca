@@ -215,6 +215,7 @@
     selectedQueueId: 2400, autoaccept: true, busy: false, clientBusy: false, error: null, messages: [], pinned: false, liveTips: [],
     gameWindowMode: 'borderless',
     settings: {
+      aiEnabled: params.get('ai') === 'on', aiProvider: 'claude',
       startWithWindows: true, showWhenLeagueOpens: true, openOnChampSelect: true, introVideo: params.get('intro') === 'on', theme: params.get('theme') === 'blue' ? 'blue' : 'dark',
       autoaccept: true, instantBuild: true, autoBuildInChampSelect: true, reuseVerifiedBuilds: true, importRunes: true, importSpells: true, importItems: true, flashKey: 'keep',
       statsCollector: true, antiTilt: false,
@@ -296,6 +297,13 @@
     sendMessage: reply,
     analyzeScreen: text => reply(text),
     resetConversation: () => update({ messages: [] }),
+    getAiStatus: () => delay([
+      { provider: 'codex', name: 'Codex', model: 'GPT-6 Luna', signInWith: 'conta ChatGPT', installed: true, signedIn: true, account: 'Conta ChatGPT' },
+      { provider: 'claude', name: 'Claude', model: 'Opus 5.5', signInWith: 'conta Claude', installed: true, signedIn: false, account: null },
+      { provider: 'gemini', name: 'Gemini', model: 'Gemini CLI', signInWith: 'conta Google', installed: false, signedIn: false, account: null },
+    ], 80),
+    aiSignIn: () => Promise.resolve(),
+    aiInstallPage: () => Promise.resolve(),
     applyBuild: (_index, part) => update({ messages: [...state.messages, { role: 'notice', text: `${part} aplicado (simulado).` }] }),
     applyPlan: (_plan, part) => update({ messages: [...state.messages, { role: 'notice', text: `${part} aplicado (simulado).` }] }),
     applySuggestion: part => update({ suggestion: state.suggestion && { ...state.suggestion, applied: { ...state.suggestion.applied, [part]: true } }, messages: [...state.messages, { role: 'notice', text: `${part} importado (simulado).` }] }),
