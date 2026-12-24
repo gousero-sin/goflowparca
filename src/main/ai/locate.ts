@@ -13,8 +13,9 @@ async function firstFile(candidates: string[], deps: LocateDeps): Promise<string
 /**
  * Finds Claude Code, the program whose sign-in the Parça uses for Claude: on PATH, where its own
  * installer puts it (%USERPROFILE%\.local\bin), or the copy the Claude desktop app keeps under
- * %APPDATA%\Claude\claude-code\<version>. The desktop app itself is also a claude.exe, under
- * WindowsApps: that one is the app, not the command line, so it is skipped.
+ * %APPDATA%\Claude\claude-code\<version>, directly or one folder down (<version>\<build>), as newer
+ * desktop apps do. The desktop app itself is also a claude.exe, under WindowsApps: that one is the
+ * app, not the command line, so it is skipped.
  */
 export async function locateClaude(deps: LocateDeps = defaultDeps): Promise<string | null> {
   const { env } = deps;
@@ -25,7 +26,10 @@ export async function locateClaude(deps: LocateDeps = defaultDeps): Promise<stri
   }
   if (env.USERPROFILE) candidates.push(path.join(env.USERPROFILE, '.local', 'bin', 'claude.exe'));
   if (env.APPDATA) {
-    for (const version of await deps.newestDirs(path.join(env.APPDATA, 'Claude', 'claude-code'))) candidates.push(path.join(version, 'claude.exe'));
+    for (const version of await deps.newestDirs(path.join(env.APPDATA, 'Claude', 'claude-code'))) {
+      candidates.push(path.join(version, 'claude.exe'));
+      for (const build of await deps.newestDirs(version)) candidates.push(path.join(build, 'claude.exe'));
+    }
   }
   return firstFile(candidates, deps);
 }

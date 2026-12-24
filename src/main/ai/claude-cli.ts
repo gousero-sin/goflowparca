@@ -4,9 +4,9 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { assistantInstructions } from '../codex/assistant';
 
-export const claudeModel = 'claude-opus-5-5';
-/** Tips have to arrive in seconds, and the questions are short: the lowest effort. */
-export const claudeEffort = 'low';
+export const claudeModel = 'claude-sonnet-5-6';
+/** Better reasoning over speed. Fixed for the process, so the per-question effort of `ask` does not apply here. */
+export const claudeEffort = 'high';
 
 /**
  * Claude Code without its interface, as one process per conversation: questions go in and answers

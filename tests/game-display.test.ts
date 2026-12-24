@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { overlayBounds, parseWindowMode, parseWindowRect } from '../src/main/live/game-display';
 import type { LiveTip } from '../src/shared/contracts';
-import { TipBoard, tipChannels, tipExit, tipLifetime } from '../src/shared/tips';
+import { TipBoard, overlayFits, tipExit, tipLifetime } from '../src/shared/tips';
 import { windowModeNote } from '../src/renderer/view-model';
 
 // Excerpt of a real Config/game.cfg.
@@ -16,15 +16,15 @@ describe('game video mode', () => {
     expect(parseWindowMode('[General]\nWidth=1920\n')).toBeNull();
   });
 
-  it('never puts a window over a fullscreen game: the Parça speaks there instead', () => {
-    expect(tipChannels('fullscreen', false)).toEqual({ window: false, voice: true });
-    expect(tipChannels('borderless', false)).toEqual({ window: true, voice: false });
-    expect(tipChannels('windowed', true)).toEqual({ window: true, voice: true });
-    expect(tipChannels(null, false)).toEqual({ window: true, voice: false });
+  it('never puts a window over a fullscreen game', () => {
+    expect(overlayFits('fullscreen')).toBe(false);
+    expect(overlayFits('borderless')).toBe(true);
+    expect(overlayFits('windowed')).toBe(true);
+    expect(overlayFits(null)).toBe(true);
   });
 
   it('tells what to expect from the overlay', () => {
-    expect(windowModeNote('fullscreen')).toContain('fala as dicas em voz alta');
+    expect(windowModeNote('fullscreen')).toContain('só na página Partida');
     expect(windowModeNote('borderless')).toContain('aparecem por cima do jogo');
     expect(windowModeNote(null)).toContain('Sem bordas ou Janela');
   });

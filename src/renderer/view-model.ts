@@ -75,10 +75,10 @@ export function buildApplyState(state: AppState): { enabled: boolean; reason: st
 /** What to expect from the overlay with the game's video mode. */
 export function windowModeNote(mode: AppState['gameWindowMode']): string {
   switch (mode) {
-    case 'fullscreen': return 'Seu jogo está em Tela cheia: nenhuma janela fica por cima dele sem fazer o jogo piscar, então o Parça fala as dicas em voz alta. Para vê-las na tela, mude o jogo para Sem bordas.';
+    case 'fullscreen': return 'Seu jogo está em Tela cheia: nenhuma janela fica por cima dele sem fazer o jogo piscar, então as dicas automáticas ficam só na página Partida. Para vê-las por cima do jogo, mude para Sem bordas.';
     case 'borderless': return 'Seu jogo está em Sem bordas: os avisos aparecem por cima do jogo.';
     case 'windowed': return 'Seu jogo está em Janela: os avisos aparecem por cima do jogo.';
-    default: return 'Em Sem bordas ou Janela os avisos aparecem por cima do jogo; em Tela cheia o Parça fala as dicas em voz alta.';
+    default: return 'Em Sem bordas ou Janela os avisos aparecem por cima do jogo; em Tela cheia ficam só na página Partida.';
   }
 }
 

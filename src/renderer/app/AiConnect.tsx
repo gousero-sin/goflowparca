@@ -6,7 +6,7 @@ import { Badge, Button, IconButton, Loading, Toggle } from './ui';
 
 const notes: Record<AiProvider, string> = {
   codex: 'Pela sua assinatura do ChatGPT, com o app do Codex.',
-  claude: 'Pela sua assinatura do Claude, com o Claude Code instalado. Opus 5.5 em esforço baixo.',
+  claude: 'Pela sua assinatura do Claude, com o Claude Code instalado. Sonnet 5.6 em esforço alto.',
   gemini: 'Pela sua conta Google, com o Gemini CLI.',
 };
 

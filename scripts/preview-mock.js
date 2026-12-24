@@ -25,7 +25,7 @@
   // The overlay page only needs tips.
   if (location.pathname.endsWith('overlay.html')) {
     window.parcaOverlay = {
-      onTip: callback => { liveTips.slice(-3).forEach((tip, index) => setTimeout(() => callback(tip, params.get('voice') === 'on'), 100 + index * 250)); return () => undefined; },
+      onTip: callback => { liveTips.slice(-3).forEach((tip, index) => setTimeout(() => callback(tip), 100 + index * 250)); return () => undefined; },
       onDismiss: () => () => undefined,
       // /overlay.html#offer: the marks over the cards, in a strip as tall as the window.
       onOffer: callback => { setTimeout(() => callback(offerOptions.map((option, index) => ({ ...option, left: [0.152, 0.5, 0.848][index] }))), 100); return () => undefined; },
@@ -219,7 +219,7 @@
       startWithWindows: true, showWhenLeagueOpens: true, openOnChampSelect: true, introVideo: params.get('intro') === 'on', theme: params.get('theme') === 'blue' ? 'blue' : 'dark',
       autoaccept: true, instantBuild: true, autoBuildInChampSelect: true, reuseVerifiedBuilds: true, importRunes: true, importSpells: true, importItems: true, flashKey: 'keep',
       statsCollector: true, antiTilt: false,
-      overlayEnabled: true, overlayAiTips: true, overlayObjectives: false, readAugments: true, overlayVoice: false, overlayBenchmarks: true, overlayScouting: true, autoReview: true,
+      overlayEnabled: true, overlayAiTips: true, overlayObjectives: false, readAugments: true, overlayBenchmarks: true, overlayScouting: true, autoReview: true,
     },
     suggestion: null, live: null, scouting: null, lastGameId: null,
     stats: { enabled: true, games: 2140, byGroup: { mayhem: 1384, aram: 402, ranked: 251, normal: 87, arena: 16 }, collecting: true, paused: null, requestsToday: 412, lastAdded: Date.now() - 40_000, patch: '16.20' },
@@ -299,7 +299,7 @@
     resetConversation: () => update({ messages: [] }),
     getAiStatus: () => delay([
       { provider: 'codex', name: 'Codex', model: 'GPT-6 Luna', signInWith: 'conta ChatGPT', installed: true, signedIn: true, account: 'Conta ChatGPT' },
-      { provider: 'claude', name: 'Claude', model: 'Opus 5.5', signInWith: 'conta Claude', installed: true, signedIn: false, account: null },
+      { provider: 'claude', name: 'Claude', model: 'Sonnet 5.6', signInWith: 'conta Claude', installed: true, signedIn: false, account: null },
       { provider: 'gemini', name: 'Gemini', model: 'Gemini CLI', signInWith: 'conta Google', installed: false, signedIn: false, account: null },
     ], 80),
     aiSignIn: () => Promise.resolve(),

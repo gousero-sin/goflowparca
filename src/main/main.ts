@@ -38,7 +38,7 @@ import { StatsCollector } from './stats/collector';
 import { StatsStore } from './stats/store';
 import type { AiProvider, AppSettings, AppState, BuildPart, LiveTip, Position, QueueGroup, ScoutReport } from '../shared/contracts';
 import { queueGroup } from '../shared/queues';
-import { tipChannels, tipLifetime } from '../shared/tips';
+import { overlayFits, tipLifetime } from '../shared/tips';
 import { QueueController } from './lcu/queue-controller';
 import { isSettingKey, isSettingValue, loadSettings, saveSettings } from './settings';
 import { asciiUserAgent, keepOnTop, loginItem, shouldReveal } from './window-policy';
@@ -224,7 +224,7 @@ const augmentWatch = new AugmentWatch({
     workflow.addLiveTip(tip);
     void deliverTip(tip).then(() => {
       const state = workflow.peek();
-      if (state.client === 'in-game' && tipChannels(state.gameWindowMode, state.settings.overlayVoice).window) offerMarks.show(offer);
+      if (state.client === 'in-game' && overlayFits(state.gameWindowMode)) offerMarks.show(offer);
     });
   },
   clear: () => { overlay.dismiss('augment'); offerMarks.hide(); },
@@ -280,13 +280,12 @@ function gameArea(): Promise<Rectangle | null> {
   return gameLookup;
 }
 
-/** Overlay over borderless/windowed games, voice over fullscreen: the video mode is read again, it can change in-game. */
+/** Shows a tip over borderless/windowed games, never over fullscreen: the video mode is read again, it can change in-game. */
 async function deliverTip(tip: LiveTip): Promise<void> {
   await refreshWindowMode();
-  const state = workflow.peek();
-  const channels = tipChannels(state.gameWindowMode, state.settings.overlayVoice);
-  liveLog(`dica ${tip.kind} (${channels.window ? 'tela' : ''}${channels.voice ? ' voz' : ''}): ${tip.text.replace(/\s+/g, ' ')}`);
-  overlay.show(tip, channels);
+  const fits = overlayFits(workflow.peek().gameWindowMode);
+  liveLog(`dica ${tip.kind} (${fits ? 'tela' : 'só no app: tela cheia'}): ${tip.text.replace(/\s+/g, ' ')}`);
+  if (fits) overlay.show(tip);
 }
 
 /** Ctrl+Alt+P: show the status panel now; pressed again while it is up, close it. */
@@ -301,7 +300,7 @@ function toggleStatus(): void {
   const tip: LiveTip = live.statusTip() ?? { id: `status-${Date.now()}`, kind: 'status', title: 'Parça ao vivo', text: 'Esperando os dados da partida…', time: 0 };
   statusUntil = Date.now() + tipLifetime(tip);
   // Asked for, it shows even over fullscreen.
-  overlay.show(tip, { window: true, voice: false });
+  overlay.show(tip);
   liveLog(`Ctrl+Alt+P: painel mostrado — ${tip.text.replace(/\s+/g, ' ')}`);
 }
 
@@ -663,10 +662,9 @@ function bindIpc(): void {
   });
   ipcMain.handle('overlay:test', async () => {
     await refreshWindowMode();
-    const channels = tipChannels(workflow.peek().gameWindowMode, workflow.peek().settings.overlayVoice);
-    const text = channels.window ? 'É assim que o Parça aparece na partida, por cima do jogo.' : 'Seu jogo está em tela cheia: durante a partida, é assim que o Parça fala as dicas.';
+    const text = overlayFits(workflow.peek().gameWindowMode) ? 'É assim que o Parça aparece na partida, por cima do jogo.' : 'Seu jogo está em Tela cheia: na partida, os avisos automáticos não aparecem. Mude para Sem bordas para vê-los assim.';
     const tip: LiveTip = { id: `test-${Date.now()}`, kind: 'item', title: 'Teste do overlay', text, time: 0 };
-    overlay.show(tip, channels);
+    overlay.show(tip); // Asked for, like the status panel: it shows in any video mode.
   });
   ipcMain.handle('data:index', () => data.gameIndex());
   ipcMain.handle('data:profile', (_event, target: unknown) => {

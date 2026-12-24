@@ -185,7 +185,7 @@ export function sampleText(sample: Sample): string {
   return sample.games > 0 ? `${percent(sample.wins / sample.games)} em ${sample.games} jogo${sample.games > 1 ? 's' : ''}` : 'sem jogos locais';
 }
 
-/** The tip's sentence: what to take and why, in a line the voice can read. */
+/** The tip's sentence: what to take and why, in one line. */
 export function offerText(offer: AugmentOffer, champion: string | null): string {
   const best = offer.options.find(option => option.best);
   if (!best) return 'Ainda não tenho jogos nem tier do OP.GG para comparar estas opções.';

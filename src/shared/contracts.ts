@@ -89,7 +89,7 @@ export type AiProvider = 'codex' | 'claude' | 'gemini';
 /** What the user reads of each assistant: its name, the model it answers with, and the account its sign-in uses. */
 export const aiNames: Record<AiProvider, { name: string; model: string; signInWith: string }> = {
   codex: { name: 'Codex', model: 'GPT-6 Luna', signInWith: 'conta ChatGPT' },
-  claude: { name: 'Claude', model: 'Opus 5.5', signInWith: 'conta Claude' },
+  claude: { name: 'Claude', model: 'Sonnet 5.6', signInWith: 'conta Claude' },
   gemini: { name: 'Gemini', model: 'Gemini CLI', signInWith: 'conta Google' },
 };
 /** One of the assistants the Parça can use, as found on this PC. */
@@ -97,7 +97,7 @@ export type AiStatus = {
   provider: AiProvider;
   /** e.g. "Claude". */
   name: string;
-  /** The model it answers with, e.g. "Opus 5.5". */
+  /** The model it answers with, e.g. "Sonnet 5.6". */
   model: string;
   /** The account its sign-in uses, e.g. "conta ChatGPT". */
   signInWith: string;
@@ -146,8 +146,6 @@ export type AppSettings = {
   overlayObjectives: boolean;
   /** ARAM: Desordem: read the augment cards off the screen when they are offered and mark the best one. */
   readAugments: boolean;
-  /** Read the tips aloud (Windows voice): works even when no window can show over the game. */
-  overlayVoice: boolean;
   /** CS and gold against the local averages for my champion, in the panel and at 10/15/20 min. */
   overlayBenchmarks: boolean;
   /** Ranks and form of the players when the match starts. */
@@ -459,8 +457,7 @@ export interface LeagueParcaApi {
 }
 /** Only the overlay page's bridge: it receives tips and nothing else. */
 export interface OverlayApi {
-  /** `speak`: read this tip aloud too. */
-  onTip(callback: (tip: LiveTip, speak: boolean) => void): () => void;
+  onTip(callback: (tip: LiveTip) => void): () => void;
   /** Take the tips of this kind off the screen now (the hotkey closing the status panel). */
   onDismiss(callback: (kind: LiveTip['kind']) => void): () => void;
   /** The marks over the augment cards on screen, or null when the cards are gone. */
@@ -472,7 +469,7 @@ export const defaultSettings = (): AppSettings => ({
   autoaccept: true,
   instantBuild: true, autoBuildInChampSelect: true, reuseVerifiedBuilds: true, importRunes: true, importSpells: true, importItems: true, flashKey: 'keep',
   statsCollector: true, antiTilt: false,
-  overlayEnabled: true, overlayAiTips: true, overlayObjectives: false, readAugments: true, overlayVoice: false, overlayBenchmarks: true, overlayScouting: true,
+  overlayEnabled: true, overlayAiTips: true, overlayObjectives: false, readAugments: true, overlayBenchmarks: true, overlayScouting: true,
   autoReview: true,
 });
 /** Choices of the settings that are not on/off. */

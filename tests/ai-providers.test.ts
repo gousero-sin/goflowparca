@@ -34,6 +34,18 @@ describe('finding the installed assistants', () => {
     expect(await locateClaude(files([], { USERPROFILE: home, APPDATA: roaming }, ['2.1.353']))).toBeNull();
   });
 
+  it('finds the desktop app copy one folder down, newest version first', async () => {
+    const root = path.join(roaming, 'Claude', 'claude-code');
+    const newest = path.join(root, '2.1.355');
+    const older = path.join(root, '2.1.353');
+    const nested = path.join(newest, '3a052a0fad0a', 'claude.exe');
+    const direct = path.join(older, 'claude.exe');
+    const dirs: Record<string, string[]> = { [root]: [newest, older], [newest]: [path.join(newest, '3a052a0fad0a')] };
+    const deps = (existing: string[]): LocateDeps => ({ ...files(existing, { USERPROFILE: home, APPDATA: roaming }), newestDirs: async dir => dirs[path.normalize(dir)] ?? [] });
+    expect(await locateClaude(deps([nested, direct]))).toBe(nested);
+    expect(await locateClaude(deps([direct]))).toBe(direct);
+  });
+
   it('finds the Gemini CLI as the shim npm installs', async () => {
     const shim = path.join(roaming, 'npm', 'gemini.cmd');
     expect(await locateGemini(files([shim], { APPDATA: roaming, PATH: 'C:/other' }))).toBe(shim);
@@ -74,7 +86,7 @@ describe('sign-in status', () => {
     const { providers } = deps({ codex: 'codex.exe', claude: 'claude.exe' });
     expect(await providers.status()).toEqual([
       { provider: 'codex', name: 'Codex', model: 'GPT-6 Luna', signInWith: 'conta ChatGPT', installed: true, signedIn: false, account: null },
-      { provider: 'claude', name: 'Claude', model: 'Opus 5.5', signInWith: 'conta Claude', installed: true, signedIn: true, account: 'Assinatura Pro' },
+      { provider: 'claude', name: 'Claude', model: 'Sonnet 5.6', signInWith: 'conta Claude', installed: true, signedIn: true, account: 'Assinatura Pro' },
       { provider: 'gemini', name: 'Gemini', model: 'Gemini CLI', signInWith: 'conta Google', installed: false, signedIn: false, account: null },
     ]);
     expect((await deps({ gemini: 'gemini.cmd' }, true).providers.status())[2]).toMatchObject({ installed: true, signedIn: true, account: 'Conta Google' });
@@ -109,10 +121,10 @@ describe('Claude through the installed Claude Code', () => {
   };
   afterEach(() => { for (const assistant of started.splice(0)) assistant.stop(); });
 
-  it('runs Opus 5.5 at low effort with the Parça instructions, web search only and none of the user setup', () => {
+  it('runs Sonnet 5.6 at high effort with the Parça instructions, web search only and none of the user setup', () => {
     const value = (flag: string) => claudeArgs[claudeArgs.indexOf(flag) + 1];
-    expect(value('--model')).toBe('claude-opus-5-5');
-    expect(value('--effort')).toBe('low');
+    expect(value('--model')).toBe('claude-sonnet-5-6');
+    expect(value('--effort')).toBe('high');
     expect(value('--system-prompt')).toBe(assistantInstructions);
     expect(value('--tools')).toBe('WebSearch');
     expect(value('--permission-mode')).toBe('dontAsk');

@@ -4,7 +4,7 @@ import type { LiveTip, OfferMark, OverlayApi } from '../shared/contracts';
 // The overlay pages only receive tips and augment marks: no other IPC is reachable from them.
 const api: OverlayApi = {
   onTip: callback => {
-    const listener = (_event: Electron.IpcRendererEvent, tip: LiveTip, speak: unknown) => callback(tip, speak === true);
+    const listener = (_event: Electron.IpcRendererEvent, tip: LiveTip) => callback(tip);
     ipcRenderer.on('overlay:tip', listener);
     return () => ipcRenderer.removeListener('overlay:tip', listener);
   },

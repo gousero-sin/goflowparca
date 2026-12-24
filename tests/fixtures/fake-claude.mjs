@@ -4,7 +4,7 @@ import readline from 'node:readline';
 
 let turn = 0;
 const send = event => process.stdout.write(`${JSON.stringify(event)}\n`);
-send({ type: 'system', subtype: 'init', model: 'claude-opus-5-5' });
+send({ type: 'system', subtype: 'init', model: 'claude-sonnet-5-6' });
 readline.createInterface({ input: process.stdin }).on('line', line => {
   const { message } = JSON.parse(line);
   const text = message.content.find(block => block.type === 'text').text;

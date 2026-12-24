@@ -20,7 +20,7 @@ pnpm install
 pnpm dist
 ```
 
-Isso gera `release\LeagueParca-Setup-0.3.1.exe`. O instalador não pede administrador: instala para o seu usuário em `%LOCALAPPDATA%\Programs\league-parca`, cria atalhos no menu Iniciar e na área de trabalho e abre o app ao terminar. Para desinstalar, use **Configurações > Aplicativos** do Windows. Atualizar por cima da 0.2 mantém suas configurações; a chave antiga **Aplicar a build sozinho** desligada vira as três chaves de importação desligadas.
+Isso gera `release\LeagueParca-Setup-0.3.2.exe`. O instalador não pede administrador: instala para o seu usuário em `%LOCALAPPDATA%\Programs\league-parca`, cria atalhos no menu Iniciar e na área de trabalho e abre o app ao terminar. Para desinstalar, use **Configurações > Aplicativos** do Windows. Atualizar por cima da 0.2 mantém suas configurações; a chave antiga **Aplicar a build sozinho** desligada vira as três chaves de importação desligadas.
 
 O app instalado:
 
@@ -38,10 +38,10 @@ A IA vem **desligada**: sem ela, builds, tier list, estatísticas e overlays fun
 | IA | Programa | Login | Como o app usa |
 | --- | --- | --- | --- |
 | Codex (GPT-6 Luna) | app do Codex ou Codex CLI | conta ChatGPT (`codex login`) | inicia `codex app-server` e seleciona `gpt-6-luna` |
-| Claude (Opus 5.5, esforço baixo) | Claude Code | conta Claude (`claude auth login`) | `claude -p` com `--model claude-opus-5-5 --effort low`, só a busca na web como ferramenta, sem os seus plugins, hooks, MCPs e CLAUDE.md, e sem salvar a conversa |
+| Claude (Sonnet 5.6, esforço alto) | Claude Code | conta Claude (`claude auth login`) | `claude -p` com `--model claude-sonnet-5-6 --effort high`, só a busca na web como ferramenta, sem os seus plugins, hooks, MCPs e CLAUDE.md, e sem salvar a conversa |
 | Gemini | Gemini CLI | conta Google (`gemini`, “Login with Google”) | uma execução por pergunta (`--output-format json`), com a conversa enviada junto |
 
-O app procura cada programa no PATH e onde ele costuma ser instalado: `%LOCALAPPDATA%\OpenAI\Codex\bin\<versão>\codex.exe`; `%USERPROFILE%\.local\bin\claude.exe` ou a cópia do app de desktop do Claude em `%APPDATA%\Claude\claude-code\<versão>`; `%APPDATA%\npm\gemini.cmd`. Para usar outro executável, defina `LEAGUEPARCA_CODEX`, `LEAGUEPARCA_CLAUDE` ou `LEAGUEPARCA_GEMINI`. O Claude usa só o login do Claude Code: chaves e endpoints do ambiente (`ANTHROPIC_*`) não são repassados. O login do Claude Code é separado do login do app de desktop do Claude. Trocar de IA começa uma conversa nova.
+O app procura cada programa no PATH e onde ele costuma ser instalado: `%LOCALAPPDATA%\OpenAI\Codex\bin\<versão>\codex.exe`; `%USERPROFILE%\.local\bin\claude.exe` ou a cópia do app de desktop do Claude em `%APPDATA%\Claude\claude-code\<versão>` (direto ou uma subpasta abaixo); `%APPDATA%\npm\gemini.cmd`. Para usar outro executável, defina `LEAGUEPARCA_CODEX`, `LEAGUEPARCA_CLAUDE` ou `LEAGUEPARCA_GEMINI`. O Claude usa só o login do Claude Code: chaves e endpoints do ambiente (`ANTHROPIC_*`) não são repassados. O login do Claude Code é separado do login do app de desktop do Claude. Trocar de IA começa uma conversa nova.
 
 Abra o cliente do League. O app tenta encontrar a instalação em `C:\Riot Games\League of Legends` e `C:\Program Files\Riot Games\League of Legends`. Se não conectar, use **Configurações › Escolher pasta do League** e selecione a pasta que contém o `lockfile`. A escolha fica salva no perfil local do app; o conteúdo do `lockfile` não é salvo nem mostrado.
 
@@ -169,9 +169,9 @@ O League bloqueia, enquanto está em foco, os atalhos globais que o Windows ofer
 
 **Tela cheia e Sem bordas.** O Blitz desenha dentro do jogo injetando código no processo, como o overlay do Discord. O LeagueParça não faz isso: com o Vanguard, injetar código no League é bloqueado e arrisca banimento. O overlay é uma janela comum, e uma janela que tenta ficar por cima da **Tela cheia** briga com o jogo e o faz piscar. Por isso:
 - Em **Sem bordas** ou **Janela**, os avisos aparecem por cima do jogo. A janela do overlay só existe na tela enquanto há um aviso. Sem aviso, nada fica sobre o jogo, e o Windows pode apresentar o jogo direto na tela, sem a latência extra da composição.
-- Em **Tela cheia**, as dicas automáticas são **faladas** com a voz do Windows em português (Maria ou Daniel), e nenhuma janela fica por cima do jogo. O painel do `Ctrl+Alt+P` aparece mesmo assim, porque foi você que pediu, e some quando você aperta de novo.
+- Em **Tela cheia**, as dicas automáticas ficam só na página Partida do app, e nenhuma janela fica por cima do jogo. O painel do `Ctrl+Alt+P` aparece mesmo assim, porque foi você que pediu, e some quando você aperta de novo.
 
-A **Voz do Parça** liga a voz também em Sem bordas e Janela. A página Overlays mostra o modo de vídeo do seu jogo, lido de `Config/game.cfg`.
+A página Overlays mostra o modo de vídeo do seu jogo, lido de `Config/game.cfg`.
 
 **Sem build na partida.** Se a partida começar sem uma build do seu campeão (Modo Treinamento, personalizada ou app aberto no meio do jogo), o Parça monta uma sozinho e avisa qual é. Uma build de outro campeão, como a da partida anterior, nunca é usada.
 
@@ -181,7 +181,7 @@ Durante a partida o chat continua disponível e recebe um resumo do seu estado j
 
 - o início da partida e o modo de vídeo;
 - onde a janela do jogo está (`overlay sobre a janela do jogo: 0,0 1920x1080`);
-- os atalhos, a build seguida e as dicas mostradas ou faladas.
+- os atalhos, a build seguida e as dicas, com a indicação de quais ficaram só no app.
 
 O arquivo é pequeno e fica só no seu PC.
 

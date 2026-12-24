@@ -30,13 +30,12 @@ export class OverlayWindow {
   /** `gameArea`: the game window's rectangle in screen DIPs, or null when it is not found. */
   constructor(private readonly directory: string, private readonly gameArea: () => Promise<Rectangle | null>) {}
 
-  show(tip: LiveTip, channels: { window: boolean; voice: boolean }): void {
+  show(tip: LiveTip): void {
     const window = this.ensure();
-    const placed = channels.window && (!window.isVisible() || !this.overGame) ? this.place(window) : Promise.resolve();
+    const placed = !window.isVisible() || !this.overGame ? this.place(window) : Promise.resolve();
     void Promise.all([this.loaded, placed]).then(() => {
       if (window.isDestroyed()) return;
-      window.webContents.send('overlay:tip', tip, channels.voice);
-      if (!channels.window) return; // Over fullscreen only the voice speaks.
+      window.webContents.send('overlay:tip', tip);
       this.board.add(tip, Date.now());
       if (!window.isVisible()) window.showInactive(); // Without activating: the game keeps focus and input.
       this.hideWhenEmpty();
@@ -105,7 +104,7 @@ export class OverlayWindow {
       title: 'LeagueParça ao vivo',
       webPreferences: {
         preload: path.join(this.directory, 'overlay-preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true,
-        // Hidden between tips: its timers and voice must keep running.
+        // Hidden between tips: its timers must keep running.
         backgroundThrottling: false,
       },
     });

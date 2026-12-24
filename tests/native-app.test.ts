@@ -11,13 +11,13 @@ describe('settings', () => {
       autoaccept: true,
       instantBuild: true, autoBuildInChampSelect: true, reuseVerifiedBuilds: true, importRunes: true, importSpells: true, importItems: true, flashKey: 'keep',
       statsCollector: true, antiTilt: false,
-      overlayEnabled: true, overlayAiTips: true, overlayObjectives: false, readAugments: true, overlayVoice: false, overlayBenchmarks: true, overlayScouting: true,
+      overlayEnabled: true, overlayAiTips: true, overlayObjectives: false, readAugments: true, overlayBenchmarks: true, overlayScouting: true,
       autoReview: true,
     });
   });
 
   it('keeps valid saved values and ignores malformed ones', () => {
-    expect(parseSettings('{"startWithWindows":false,"showWhenLeagueOpens":"sim","theme":"blue","flashKey":"G","extra":1}')).toEqual({ ...defaultSettings(), startWithWindows: false, theme: 'blue' });
+    expect(parseSettings('{"startWithWindows":false,"showWhenLeagueOpens":"sim","theme":"blue","flashKey":"G","overlayVoice":true,"extra":1}')).toEqual({ ...defaultSettings(), startWithWindows: false, theme: 'blue' });
     expect(parseSettings('{corrupt')).toEqual(defaultSettings());
   });
 

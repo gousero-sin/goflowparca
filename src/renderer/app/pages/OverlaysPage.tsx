@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Bot, Eye, Gauge, Layers, MonitorPlay, Radar, Shield, Sparkles, Swords, Timer, Volume2 } from 'lucide-react';
+import { Bot, Eye, Gauge, Layers, MonitorPlay, Radar, Shield, Sparkles, Swords, Timer } from 'lucide-react';
 import type { AppSettings, AppState } from '../../../shared/contracts';
 import { windowModeNote } from '../../view-model';
 import { api, useRun } from '../api';
@@ -13,7 +13,6 @@ const overlays: Array<{ key: keyof AppSettings; title: string; text: string; ico
   { key: 'overlayScouting', title: 'Scouting', text: 'No começo da partida, quem do outro lado está em forma com o campeão (elo e histórico recente).', icon: <Radar size={20} /> },
   { key: 'readAugments', title: 'Aprimoramentos do ARAM: Desordem', text: 'Assim que as cartas aparecem, o Parça lê as opções na tela e marca a melhor para o seu campeão, com o tier de cada uma (estatísticas locais e OP.GG). Refaz a conta se você trocar uma carta.', icon: <Sparkles size={20} /> },
   { key: 'overlayAiTips', title: 'Dica da IA ao morrer', text: 'O Parça olha seu estado e os itens inimigos do placar e manda 1 dica curta (no máximo a cada 2 min). Precisa da IA ligada em “Conectar o Parça”.', icon: <Bot size={20} /> },
-  { key: 'overlayVoice', title: 'Voz do Parça', text: 'Lê as dicas em voz alta (voz do Windows em português). Em Tela cheia, a voz é sempre usada.', icon: <Volume2 size={20} /> },
 ];
 
 export function OverlaysPage({ state }: { state: AppState }) {
@@ -31,7 +30,7 @@ export function OverlaysPage({ state }: { state: AppState }) {
               <span className="glyph">{item.icon}</span>
               <div><Badge tone="accent">Em partida</Badge><h3>{item.title}</h3></div>
               <span className="spacer" />
-              <Toggle checked={state.settings[item.key] as boolean} disabled={(!item.master && !state.settings.overlayEnabled && item.key !== 'overlayVoice') || (item.key === 'overlayAiTips' && !state.settings.aiEnabled)} onChange={value => set(item.key, value)} ariaLabel={item.title} />
+              <Toggle checked={state.settings[item.key] as boolean} disabled={(!item.master && !state.settings.overlayEnabled) || (item.key === 'overlayAiTips' && !state.settings.aiEnabled)} onChange={value => set(item.key, value)} ariaLabel={item.title} />
             </header>
             <p>{item.text}</p>
           </Card>

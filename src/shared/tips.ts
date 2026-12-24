@@ -6,14 +6,11 @@ export const tipLifetime = (tip: LiveTip) => (tip.kind === 'ai' || tip.kind === 
 export const tipExit = 450;
 
 /**
- * How tips reach the player. Over League's fullscreen a window cannot stay on top without fighting
- * the game for the top of the screen, which makes the game flicker; there the Parça speaks instead.
- * In borderless or windowed mode the overlay shows, and speaks too if the voice is on.
+ * Whether tips show over the game by themselves. Over League's fullscreen a window cannot stay on top
+ * without fighting the game for the top of the screen, which makes the game flicker: there the tips
+ * stay in the app's match page.
  */
-export function tipChannels(mode: GameWindowMode | null, voice: boolean): { window: boolean; voice: boolean } {
-  const fullscreen = mode === 'fullscreen';
-  return { window: !fullscreen, voice: voice || fullscreen };
-}
+export const overlayFits = (mode: GameWindowMode | null): boolean => mode !== 'fullscreen';
 
 /**
  * The tips on the overlay and until when, by the overlay page's rules (a tip with the same id or a new
